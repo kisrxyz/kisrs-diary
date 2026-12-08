@@ -9,6 +9,7 @@ import type { Entry, Id } from '../core/types';
 import { notifyLocalChange } from '../db/changes';
 import { openDiary, type DiaryDB } from '../db/db';
 import { addPhoto, emptyOldTrash, finish, getDraft, getPhoto, listEntries, moveToTrash, newId, restore, saveEntry } from '../db/repo';
+import { doneWriting } from './reading';
 import { showToast } from './toast';
 
 let db: DiaryDB | null = null;
@@ -220,6 +221,8 @@ export async function send(): Promise<void> {
     });
     await reload();
     lastSent.value = id;
+    // Писал из режима страниц — книга возвращается на последнюю страницу, где уже стоит запись.
+    doneWriting('end');
     notifyLocalChange();
   } catch (e) {
     console.error(e);
@@ -272,6 +275,7 @@ async function commitEdit(): Promise<void> {
   notifyLocalChange();
   await reload();
   await restoreDraft();
+  doneWriting({ id: ed.id });
   flashId.value = ed.id;
 }
 

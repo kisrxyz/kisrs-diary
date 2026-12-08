@@ -1,6 +1,6 @@
 #!/bin/sh
 # Проверка дневника на iPhone 15 Pro в симуляторе Xcode: настоящий Safari, касания, экранная клавиатура.
-#   tools/ios-sim/run.sh [scroll|menu|home|sync|all] [light|dark]
+#   tools/ios-sim/run.sh [scroll|menu|pages|home|sync|all] [light|dark]
 # Собирает приложение, кладёт рядом тестовую копию с выдуманными записями и отладочной плашкой (порт 4175),
 # прогоняет проверку и пишет скриншоты и видео в tools/ios-sim/.out/<проверка>/.
 # sync — отдельная сборка, которая ходит в поддельный GitHub на этом Mac (fake-github.mjs, порт 4176).
@@ -34,7 +34,7 @@ rm -rf "$WEB"; cp -R "$BUILD" "$WEB"; cp "$HERE/seed.html" "$HERE/overlay.js" "$
 [ "$WHAT" = sync ] && rm -f "$WEB/sw.js" "$WEB"/workbox-*.js
 # Каждый прогон — с чистого дневника: выдуманные записи, без синхронизации и удалённого.
 RUNID=$(date +%s)
-sed -e "s#<head>#<head><script>localStorage.setItem('kd-theme','$THEME');if(localStorage.getItem('kd-seeded')!=='$RUNID'){localStorage.setItem('kd-seeded','$RUNID');location.replace('/seed.html');}</script>#" \
+sed -e "s#<head>#<head><script>localStorage.setItem('kd-theme','$THEME');localStorage.setItem('kd-read','scroll');if(localStorage.getItem('kd-seeded')!=='$RUNID'){localStorage.setItem('kd-seeded','$RUNID');location.replace('/seed.html');}</script>#" \
     -e 's#</body>#<script src="/overlay.js"></script></body>#' "$BUILD/index.html" > "$WEB/index.html"
 # Без кэша: иначе Safari покажет страницу прошлого прогона (с другой темой или старой сборкой).
 python3 -c "
@@ -75,7 +75,8 @@ run() {
 case $WHAT in
   scroll) run scroll-$THEME testScroll ;;
   menu) run menu-$THEME testMenu ;;
+  pages) run pages-$THEME testPages ;;
   home) run home-$THEME testHome ;;
   sync) run sync-$THEME testSync ;;
-  all) run scroll-$THEME testScroll; run menu-$THEME testMenu; run home-$THEME testHome ;;
+  all) run scroll-$THEME testScroll; run menu-$THEME testMenu; run pages-$THEME testPages; run home-$THEME testHome ;;
 esac

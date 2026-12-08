@@ -13,6 +13,9 @@
   --size: 18px;
   --lh: 1.62;
   --top-h: calc(52px + env(safe-area-inset-top));
+  /* стол вокруг разворота на Mac */
+  --desk: #E4DACA;
+  --bar: var(--paper);
   color-scheme: light;
 }
 /* ночная тема — «Чёрная» (выбор владельца) */
@@ -23,6 +26,7 @@
   --muted: #9A9792;
   --line: #272727;
   --accent: #DE9C86;
+  --desk: #111111;
   color-scheme: dark;
 }
 @media (min-width: 900px) { :root { --size-boost: 1.5px; } }
@@ -45,6 +49,7 @@ svg { display: block; }
 /* ---------- рамка приложения ---------- */
 /* Высоту и положение при открытой клавиатуре ставит app.tsx по visualViewport. */
 .shell { position: fixed; left: 0; right: 0; top: 0; height: 100%; display: flex; flex-direction: column; }
+.shell.spread { --bar: var(--desk); background: var(--desk); }
 .stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 /* ---------- верхняя панель ---------- */
@@ -53,7 +58,7 @@ svg { display: block; }
   height: var(--top-h);
   padding: env(safe-area-inset-top) max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
   display: flex; align-items: center;
-  background: var(--paper);
+  background: var(--bar);
   border-bottom: 1px solid transparent;
   transition: border-color .2s, background-color .3s;
 }
@@ -109,7 +114,58 @@ svg { display: block; }
 @media (min-width: 600px) { .text { text-align: justify; } }
 
 .photo { display: block; width: 100%; margin: 2px 0 12px; padding: 0; border-radius: 3px; overflow: hidden; background: var(--line); cursor: zoom-in; }
-.photo + .photo { margin-top: -4px; }
+.photo + .photo, .keep + .photo { margin-top: -4px; }
+.end { height: 0; }
+
+/* ---------- режим «страницы» (spec §3.1, §10) ---------- */
+/* Одна колонка — одна страница. Размеры ставит src/ui/book.ts (layoutPages), листание — сдвиг потока. */
+.book.pages { position: relative; overflow: hidden; touch-action: pinch-zoom; }
+.book.pages .clip { position: absolute; left: var(--sheet-left); top: var(--sheet-top); width: var(--sheet-w); height: var(--sheet-h); overflow: hidden; }
+.book.pages .flow {
+  position: absolute; left: var(--pad-x); top: var(--pad-y); margin: 0; padding: 0; max-width: none;
+  width: var(--flow-w); height: var(--page-h);
+  column-width: var(--page-w); column-gap: var(--gap); column-fill: auto;
+  will-change: transform;
+}
+/* на телефоне страница едет; разворот не едет через корешок — он гаснет и проявляется (book.ts) */
+.book.pages:not(.spread) .flow { transition: transform .34s cubic-bezier(.22, .7, .2, 1); }
+.book.pages .title-page { min-height: 0; height: var(--page-h); padding: 0; break-after: column; -webkit-column-break-after: always; }
+.book.pages .month { break-before: column; -webkit-column-break-before: always; }
+.book.pages .month-h { margin-top: calc(var(--page-h) * .08); }
+/* Заголовок дня и время записи не остаются внизу страницы одни: невидимый «хвост» под ними просит место ещё
+   под две строки текста; если места нет, они переходят на следующую страницу вместе с записью. */
+.book.pages { --keep: calc(2 * var(--lh) * (var(--size) + var(--size-boost, 0px))); }
+.book.pages .day-h { break-inside: avoid; -webkit-column-break-inside: avoid; padding-bottom: calc(48px + var(--keep)); margin-bottom: calc(-48px - var(--keep)); }
+.book.pages .entry > .meta { box-sizing: content-box; break-inside: avoid; -webkit-column-break-inside: avoid; padding-bottom: var(--keep); margin-bottom: calc(-1 * var(--keep)); }
+.book.pages .keep, .book.pages .photo { break-inside: avoid; -webkit-column-break-inside: avoid; }
+/* фото не выше половины страницы и не режется */
+.book.pages .photo { width: min(100%, calc(var(--page-h) * .5 * var(--ar, 1.333))); margin-left: auto; margin-right: auto; }
+.book.pages .new { animation: appear 1s ease both; }
+@keyframes appear { from { opacity: 0; } }
+.book.pages.spread .clip { background: var(--paper); border-radius: 5px; box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 18px 50px -18px rgba(0, 0, 0, .35); }
+.book.pages.spread .clip::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 30px); width: 60px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 5%, transparent) 50%, transparent);
+}
+[data-theme="dark"] .book.pages.spread .clip { box-shadow: 0 0 0 1px var(--line); }
+
+/* строка внизу: номер страницы и месяц, справа ручка */
+.pager-bar {
+  position: relative; z-index: 3; flex: none; display: flex; align-items: center; justify-content: center;
+  height: calc(62px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  background: var(--bar); transition: background-color .3s;
+}
+.pager { font-size: 12.5px; letter-spacing: .05em; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pen {
+  position: absolute; right: max(14px, env(safe-area-inset-right)); top: 6px;
+  width: 50px; height: 50px; border-radius: 25px; display: grid; place-items: center;
+  background: var(--ink); color: var(--paper); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .45);
+  transition: transform .15s;
+}
+.pen svg { width: 20px; height: 20px; }
+.pen:active { transform: scale(.94); }
+/* в режиме страниц поле ввода на месте, но невидимо (см. Composer.tsx) */
+.shell.paging .composer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; opacity: 0; pointer-events: none; }
 .photo img { display: block; width: 100%; height: auto; }
 
 /* ---------- поле ввода, как в Telegram ---------- */
@@ -171,6 +227,45 @@ svg { display: block; }
 .seg button { min-height: 42px; padding: 0 15px; border-radius: 21px; border: 1px solid var(--line); font-size: 15px; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .note { font-size: 13.5px; line-height: 1.5; color: var(--muted); margin: 0 0 8px; }
+
+/* ---------- оглавление ---------- */
+.toc { margin: 0 -6px; }
+.row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 54px;
+  padding: 14px 6px; border-bottom: 1px solid var(--line); border-radius: 0; text-align: left;
+}
+.row:last-child { border-bottom: 0; }
+.row:active { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { .row:hover { background: var(--hover); } }
+.row .n { font-family: var(--serif); font-size: 19px; }
+.row .c { font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row[aria-current] .n { color: var(--accent); }
+
+/* ---------- поиск ---------- */
+.search { position: fixed; left: 0; right: 0; top: 0; height: 100%; z-index: 40; background: var(--paper); display: flex; flex-direction: column; animation: fade-in .15s both; }
+.s-top {
+  flex: none; display: flex; gap: 8px; align-items: center; margin: 0;
+  padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right), calc((100% - 684px) / 2)) 10px max(12px, env(safe-area-inset-left), calc((100% - 684px) / 2));
+  border-bottom: 1px solid var(--line);
+}
+.s-in {
+  flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--raised); color: var(--ink);
+  padding: 0 14px; font: 17px var(--sans); outline: 0; -webkit-appearance: none; appearance: none;
+}
+.s-in:focus { border-color: color-mix(in srgb, var(--ink) 30%, var(--line)); }
+.s-in::placeholder { color: var(--muted); opacity: .8; }
+.s-close { height: 44px; padding: 0 10px; font-size: 16px; color: var(--muted); border-radius: 10px; }
+.s-close:active { background: var(--hover); }
+.s-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.s-inner { max-width: 660px; margin: 0 auto; padding: 8px max(20px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+.s-group { margin: 18px 0 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.res { display: block; width: 100%; text-align: left; padding: 12px 0; border-bottom: 1px solid var(--line); -webkit-user-select: none; user-select: none; }
+.res:active { opacity: .7; }
+.res .d { display: block; font-size: 12px; color: var(--muted); letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+.res .s { display: block; font-family: var(--serif); font-size: 16.5px; line-height: 1.45; margin-top: 4px; overflow-wrap: break-word; }
+.s-empty { padding: 40px 0; margin: 0; text-align: center; color: var(--muted); font-size: 15px; }
+.s-more { margin: 16px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
 
 /* ---------- синхронизация: раздел в «Ещё» ---------- */
 .sync { margin-bottom: 22px; }

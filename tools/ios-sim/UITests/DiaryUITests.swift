@@ -33,6 +33,18 @@ final class DiaryUITests: XCTestCase {
         point(0.5, fromY).press(forDuration: 0.05, thenDragTo: point(0.5, toY), withVelocity: v, thenHoldForDuration: 0)
     }
 
+    /// Палец ведёт по экрану вбок от fromX к toX (доли ширины экрана).
+    func hdrag(_ fromX: CGFloat, _ toX: CGFloat, _ y: CGFloat = 0.5) {
+        point(fromX, y).press(forDuration: 0.05, thenDragTo: point(toX, y), withVelocity: .default, thenHoldForDuration: 0)
+    }
+
+    /// Вставить текст в поле из буфера, как человек: XCUITest не всегда печатает кириллицу.
+    func paste(_ text: String, into el: XCUIElement) {
+        UIPasteboard.general.string = text
+        el.press(forDuration: 1.2); sleep(1)
+        any("Вставить", "Paste").tap(); sleep(1)
+    }
+
     func field() -> XCUIElement { app.textViews.firstMatch }
     /// Долгое нажатие на последнюю запись, где есть этот текст.
     func pressEntry(_ text: String) {
@@ -70,6 +82,29 @@ final class DiaryUITests: XCTestCase {
         pressEntry("Line"); sleep(1); shot("menu-with-keyboard")
         pageButton("Копировать").tap(); sleep(1); shot("copied")
         point(0.92, 0.1).tap(); sleep(1); shot("more")
+    }
+
+    /// Режим страниц: листать свайпом и касанием края, оглавление, поиск, ручка, «Изменить» и обратно в ленту.
+    func testPages() {
+        pageButton("Листать страницы").tap(); sleep(2); shot("pages-last")
+        hdrag(0.15, 0.85); sleep(1); shot("swipe-back")
+        hdrag(0.15, 0.85); sleep(1); shot("swipe-back-2")
+        hdrag(0.6, 0.5); sleep(1); shot("short-drag-stays")
+        point(0.93, 0.5).tap(); sleep(1); shot("tap-right-edge")
+        point(0.07, 0.5).tap(); sleep(1); shot("tap-left-edge")
+        drag(0.75, 0.3); sleep(1); shot("vertical-drag-nothing")
+        any("Оглавление").tap(); sleep(1); shot("toc")
+        app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ноябрь'")).firstMatch.tap(); sleep(1); shot("toc-november")
+        any("Поиск").tap(); sleep(2); shot("search-keyboard")
+        paste("лампу", into: app.webViews.searchFields.firstMatch); sleep(1); shot("search-results")
+        app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'лампу'")).element(boundBy: 2).tap(); sleep(2); shot("search-reveal")
+        pageButton("Написать").tap(); sleep(2); shot("pen-keyboard")
+        field().typeText("Page note"); sleep(1); shot("pen-typed")
+        pageButton("Готово").tap(); sleep(2); shot("pen-sent-back-to-pages")
+        pressEntry("Page note"); sleep(1); shot("menu-in-pages")
+        pageButton("Изменить").tap(); sleep(2); shot("edit-from-pages")
+        pageButton("Отменить").tap(); sleep(2); shot("edit-cancelled")
+        pageButton("Читать лентой").tap(); sleep(2); shot("back-to-feed")
     }
 
     /// Синхронизация с поддельным GitHub (run.sh sync): «Ещё» → «Настроить» → ключ → пароль.

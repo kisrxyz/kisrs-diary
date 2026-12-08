@@ -9,6 +9,10 @@ export const moreOpen = signal(false);
 export const syncPanel = signal<'connect' | 'password' | null>(null);
 /** Фото на весь экран. */
 export const viewerPhoto = signal<Id | null>(null);
+/** Оглавление. current — месяц, который сейчас читаешь (подсвечен). */
+export const tocOpen = signal<{ current: number | null } | null>(null);
+/** Поиск. */
+export const searchOpen = signal(false);
 /** Лента прокручена от самого верха — под шапкой появляется линия. */
 export const bookScrolled = signal(false);
 
@@ -30,15 +34,46 @@ export function focusComposer(): void {
   input.setSelectionRange(end, end);
 }
 
+// Поиск открывается сразу в обработчике нажатия: панель всегда в DOM, иначе iPhone не покажет клавиатуру.
+let searchPanel: HTMLElement | null = null;
+let searchInput: HTMLInputElement | null = null;
+export function setSearchEls(panel: HTMLElement | null, input: HTMLInputElement | null): void {
+  searchPanel = panel;
+  searchInput = input;
+}
+export function openSearch(): void {
+  closeOverlays();
+  if (searchPanel) searchPanel.hidden = false;
+  if (searchInput) {
+    searchInput.focus({ preventScroll: true });
+    searchInput.select();
+  }
+  searchOpen.value = true;
+}
+export function closeSearch(): void {
+  searchInput?.blur();
+  searchOpen.value = false;
+}
+
+/** Открыто что-нибудь поверх книги. */
+export function anyOverlay(): boolean {
+  return !!(menuAt.value || moreOpen.value || viewerPhoto.value || syncPanel.value || tocOpen.value || searchOpen.value);
+}
+
 /** Закрыть всё открытое поверх ленты. true — если было что закрывать. */
 export function closeOverlays(): boolean {
-  const any = !!(menuAt.value || moreOpen.value || viewerPhoto.value || syncPanel.value);
+  const any = anyOverlay();
   if (syncPanel.value) {
     syncPanel.value = null;
     return true;
   }
+  if (viewerPhoto.value) {
+    viewerPhoto.value = null;
+    return true;
+  }
   menuAt.value = null;
   moreOpen.value = false;
-  viewerPhoto.value = null;
+  tocOpen.value = null;
+  if (searchOpen.value) closeSearch();
   return any;
 }

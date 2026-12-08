@@ -1,13 +1,15 @@
 // Лента дневника (spec §3.1): титульный лист, месяцы, дни, записи от старых к новым — новые внизу, как в Telegram.
 // Записи подряд в пределах 5 минут — одна группа: время только у первой.
+// Та же лента в режиме страниц раскладывается по колонкам (src/ui/book.ts): месяц — с новой страницы,
+// время записи не остаётся внизу страницы без текста, фото не разрезается.
 
 import { useEffect, useMemo } from 'preact/hooks';
 import { dayTitle, groupByMonthAndDay, startedLabel, startsGroup, timeLabel } from '../core/dates';
 import { typography } from '../core/text';
-import type { Entry } from '../core/types';
+import type { Entry, Id } from '../core/types';
 import { entries, flashId, lastSent, photos } from '../state/diary';
 import { hideKeyboard, menuAt, viewerPhoto } from '../state/ui';
-import { toBottom } from '../ui/scroll';
+import { reveal } from '../ui/book';
 
 export function Feed() {
   const list = entries.value;
@@ -18,7 +20,7 @@ export function Feed() {
   // Отправленная запись появляется внизу.
   useEffect(() => {
     if (!sent) return;
-    toBottom(true);
+    reveal('end', 'smooth');
     const t = setTimeout(() => (lastSent.value = null), 1200);
     return () => clearTimeout(t);
   }, [sent]);
@@ -26,7 +28,7 @@ export function Feed() {
   // Изменённую или возвращённую из корзины — показать и подсветить.
   useEffect(() => {
     if (!flash) return;
-    document.getElementById('e' + flash)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    reveal({ id: flash }, 'smooth');
     const t = setTimeout(() => (flashId.value = null), 1900);
     return () => clearTimeout(t);
   }, [flash]);
@@ -39,7 +41,7 @@ export function Feed() {
         {list.length ? <div class="tp-sub">{startedLabel(list[0]!.createdAt)}</div> : <div class="tp-hint">Пока пусто. Пиши внизу.</div>}
       </div>
       {months.map((m) => (
-        <section class="month" key={m.key}>
+        <section class="month" key={m.key} data-m={m.key}>
           <h2 class="month-h">
             <span class="m">{m.name}</span>
             <span class="y">{m.year}</span>
@@ -63,31 +65,50 @@ function EntryView({ e, cont }: { e: Entry; cont: boolean }) {
   const cls = ['entry', cont && 'cont', lastSent.value === e.id && 'new', flashId.value === e.id && 'flash', menuAt.value?.id === e.id && 'held']
     .filter(Boolean)
     .join(' ');
+  const meta = !cont && (
+    <div class="meta">
+      <time dateTime={new Date(e.createdAt).toISOString()}>{timeLabel(e.createdAt)}</time>
+      {e.editedAt ? <span class="edited">изменено</span> : null}
+    </div>
+  );
+  const shown = e.photoIds.filter((id) => ph.has(id));
+  const [first, ...rest] = shown;
   return (
     <article class={cls} id={'e' + e.id} data-menu={e.id}>
-      {!cont && (
-        <div class="meta">
-          <time dateTime={new Date(e.createdAt).toISOString()}>{timeLabel(e.createdAt)}</time>
-          {e.editedAt ? <span class="edited">изменено</span> : null}
+      {/* Время и первое фото — вместе: на странице время не останется внизу одно. */}
+      {meta && first ? (
+        <div class="keep">
+          {meta}
+          <PhotoView id={first} />
         </div>
+      ) : (
+        <>
+          {meta}
+          {first && <PhotoView id={first} />}
+        </>
       )}
-      {e.photoIds.map((id) => {
-        const p = ph.get(id);
-        return p ? (
-          <button
-            class="photo"
-            key={id}
-            aria-label="Открыть фото"
-            onClick={() => {
-              hideKeyboard();
-              viewerPhoto.value = id;
-            }}
-          >
-            <img src={p.url} width={p.width} height={p.height} alt="" decoding="async" />
-          </button>
-        ) : null;
-      })}
+      {rest.map((id) => (
+        <PhotoView key={id} id={id} />
+      ))}
       {e.text ? <div class="text">{typography(e.text)}</div> : null}
     </article>
+  );
+}
+
+function PhotoView({ id }: { id: Id }) {
+  const p = photos.value.get(id);
+  if (!p) return null;
+  return (
+    <button
+      class="photo"
+      aria-label="Открыть фото"
+      style={{ '--ar': (p.width / p.height).toFixed(4) }}
+      onClick={() => {
+        hideKeyboard();
+        viewerPhoto.value = id;
+      }}
+    >
+      <img src={p.url} width={p.width} height={p.height} alt="" decoding="async" />
+    </button>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { entries, startEdit, trashEntry } from '../state/diary';
+import { startWriting } from '../state/reading';
 import { showToast } from '../state/toast';
 import { focusComposer, menuAt } from '../state/ui';
 import { copyText } from './clipboard';
@@ -37,8 +38,9 @@ export function ItemMenu() {
     <>
       <div class="scrim" onClick={close} onContextMenu={(ev) => (ev.preventDefault(), close())} />
       <div class="pop" role="menu" ref={pop} style={{ left: 0, top: 0 }}>
-        {/* Курсор в поле — сразу в обработчике нажатия: иначе iPhone не покажет клавиатуру. */}
-        <button role="menuitem" onClick={() => (close(), startEdit(e.id), focusComposer())}>
+        {/* Курсор в поле — сразу в обработчике нажатия: иначе iPhone не покажет клавиатуру. В режиме страниц
+            книга на время правки переходит в ленту, на эту запись. */}
+        <button role="menuitem" onClick={() => (close(), startEdit(e.id), startWriting({ id: e.id }), focusComposer())}>
           Изменить
         </button>
         {e.text && (

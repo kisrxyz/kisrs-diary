@@ -1,14 +1,18 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { Composer } from './features/Composer';
 import { Feed } from './features/Feed';
-import { cancelEdit, editing, loadError, ready } from './state/diary';
-import { bookScrolled, closeOverlays, focusComposer, hideKeyboard, menuAt } from './state/ui';
+import { PagerBar, usePaging } from './features/Pages';
+import { cancelEdit, editing, entries, loadError, photos, ready } from './state/diary';
+import { doneWriting, startWriting, takePending, view, writing } from './state/reading';
+import { bookScrolled, closeOverlays, focusComposer, hideKeyboard, menuAt, openSearch } from './state/ui';
+import { isStuck, layoutPages, leavePages, onBookScrolled, reveal, setBook, spreadOn, toBottom } from './ui/book';
 import { Header } from './ui/Header';
 import { ItemMenu } from './ui/ItemMenu';
 import { MoreSheet } from './ui/MoreSheet';
 import { PhotoViewer } from './ui/PhotoViewer';
+import { SearchPanel } from './ui/Search';
 import { SyncPanel } from './ui/SyncPanel';
-import { nearBottom, setScroller, toBottom } from './ui/scroll';
+import { TocSheet } from './ui/TocSheet';
 import { Toast } from './ui/Toast';
 
 const LONG_PRESS_MS = 450;
@@ -22,29 +26,61 @@ export function App() {
 function Diary() {
   const shell = useRef<HTMLDivElement>(null);
   const book = useRef<HTMLElement>(null);
-  useFrame(shell, book);
+  const flow = useRef<HTMLDivElement>(null);
+  const v = view.value;
+  const spread = spreadOn.value;
+  useFrame(shell, book, flow);
+  useView(book);
   useItemMenu(book);
+  usePaging(book);
   useShortcuts();
+  const paging = v === 'pages';
   return (
     <>
-      <div class="shell" ref={shell}>
+      <div class={'shell' + (paging ? ' paging' : '') + (paging && spread ? ' spread' : '')} ref={shell}>
         <Header />
         <div class="stage">
-          <main class="book" ref={book}>
-            <div class="flow">
-              <Feed />
+          <main class={'book ' + v + (paging && spread ? ' spread' : '')} ref={book}>
+            <div class="clip">
+              <div class="flow" ref={flow}>
+                <Feed />
+                <div class="end" />
+              </div>
             </div>
           </main>
           <Toast />
         </div>
-        <Composer />
+        <Composer hidden={paging} />
+        {paging && <PagerBar />}
       </div>
       <ItemMenu />
+      <TocSheet />
+      <SearchPanel />
       <MoreSheet />
       <PhotoViewer />
       <SyncPanel />
     </>
   );
+}
+
+/**
+ * Лента или страницы. После смены вида, правки, синхронизации или нового фото страницы раскладываются заново,
+ * и книга остаётся на той же записи. Куда встать после смены вида, говорит state/reading (takePending).
+ */
+function useView(book: { current: HTMLElement | null }): void {
+  const v = view.value;
+  const list = entries.value;
+  const ph = photos.value;
+  useLayoutEffect(() => {
+    const at = takePending();
+    if (v === 'pages') {
+      book.current!.scrollTop = 0;
+      layoutPages(at);
+    } else {
+      leavePages();
+      if (at) reveal(at, 'instant');
+    }
+  }, [v, list, ph]);
 }
 
 /**
@@ -54,22 +90,24 @@ function Diary() {
  * поднимается с клавиатурой, шапка на это время уходит за верх экрана. Подправляем рамку, только если низ
  * видимой области оказался выше низа страницы (тогда поле спряталось бы под клавиатурой).
  */
-function useFrame(shell: { current: HTMLDivElement | null }, book: { current: HTMLElement | null }): void {
+function useFrame(shell: { current: HTMLDivElement | null }, book: { current: HTMLElement | null }, flow: { current: HTMLElement | null }): void {
   useLayoutEffect(() => {
     const frame = shell.current!;
     const list = book.current!;
-    setScroller(list);
-    toBottom();
+    setBook(list, flow.current);
+    if (view.peek() === 'scroll') toBottom();
 
     // Лента у низа остаётся у низа, когда рамка меняет высоту (клавиатура, поле ввода выросло).
-    let stuck = true;
+    // Страницы раскладываются заново под новый размер (поворот, окно на Mac).
     const onScroll = () => {
-      stuck = nearBottom(40);
+      if (view.peek() !== 'scroll') return;
+      onBookScrolled();
       bookScrolled.value = list.scrollTop > 4;
     };
     list.addEventListener('scroll', onScroll, { passive: true });
     const ro = new ResizeObserver(() => {
-      if (stuck) toBottom();
+      if (view.peek() === 'pages') layoutPages();
+      else if (isStuck()) toBottom();
     });
     ro.observe(list);
 
@@ -103,7 +141,7 @@ function useFrame(shell: { current: HTMLDivElement | null }, book: { current: HT
     frame.addEventListener('touchmove', guard, { passive: false });
 
     return () => {
-      setScroller(null);
+      setBook(null, null);
       list.removeEventListener('scroll', onScroll);
       ro.disconnect();
       vv?.removeEventListener('resize', fit);
@@ -188,20 +226,30 @@ function useItemMenu(ref: { current: HTMLElement | null }): void {
   }, []);
 }
 
-/** Mac: Esc — закрыть открытое или отменить правку, ⌘N — писать. */
+/** Mac: Esc — закрыть открытое, отменить правку или вернуться к страницам; ⌘N — писать; ⌘F — поиск. */
 function useShortcuts(): void {
   useEffect(() => {
     const on = (ev: KeyboardEvent) => {
+      const cmd = (ev.metaKey || ev.ctrlKey) && !ev.shiftKey && !ev.altKey;
       if (ev.key === 'Escape') {
         if (closeOverlays()) ev.preventDefault();
         else if (editing.value) {
           ev.preventDefault();
+          const id = editing.value.id;
           void cancelEdit();
+          doneWriting({ id });
+        } else if (writing.value) {
+          ev.preventDefault();
+          doneWriting(null);
         }
-      } else if ((ev.metaKey || ev.ctrlKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'n') {
+      } else if (cmd && ev.key.toLowerCase() === 'n') {
         ev.preventDefault();
         closeOverlays();
+        startWriting('end');
         focusComposer();
+      } else if (cmd && ev.key.toLowerCase() === 'f') {
+        ev.preventDefault();
+        openSearch();
       }
     };
     document.addEventListener('keydown', on);

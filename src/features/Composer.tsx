@@ -1,15 +1,18 @@
 // Поле ввода внизу, как в Telegram (spec §3.2). Mac: Enter — «Готово», Shift+Enter — новая строка.
 // iPhone: клавиша ввода — новая строка, «Готово» — галочка (на экранной клавиатуре нет Shift+Enter).
+// В режиме страниц поле на месте, но невидимо: ручка и «Изменить» ставят в него курсор прямо в обработчике
+// нажатия — только так iPhone показывает клавиатуру. Следом книга переключается на ленту.
 
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { editorStamp } from '../core/dates';
 import { addPhotoFiles, busyPhotos, cancelEdit, composePhotos, editing, photos, removeComposePhoto, send, setText, text } from '../state/diary';
+import { doneWriting } from '../state/reading';
 import { focusComposer, setComposerInput } from '../state/ui';
 import { IconCheck, IconPen, IconPhoto, IconX } from '../ui/icons';
 
 const hardKeys = matchMedia('(hover: hover) and (pointer: fine)');
 
-export function Composer() {
+export function Composer({ hidden = false }: { hidden?: boolean }) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const fileIn = useRef<HTMLInputElement>(null);
 
@@ -78,7 +81,7 @@ export function Composer() {
   const keepFocus = (ev: Event) => ev.preventDefault();
 
   return (
-    <section class="composer" aria-label={ed ? 'Изменение записи' : 'Новая запись'}>
+    <section class="composer" aria-label={ed ? 'Изменение записи' : 'Новая запись'} aria-hidden={hidden || undefined}>
       <div class="c-inner">
         {ed && (
           <div class="c-bar">
@@ -86,7 +89,14 @@ export function Composer() {
             <span>
               Изменение · <b>{editorStamp(ed.at)}</b>
             </span>
-            <button onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => void cancelEdit()}>
+            <button
+              onPointerDown={keepFocus}
+              onMouseDown={keepFocus}
+              onClick={() => {
+                void cancelEdit();
+                doneWriting({ id: ed.id });
+              }}
+            >
               Отменить
             </button>
           </div>
@@ -107,7 +117,7 @@ export function Composer() {
           </div>
         )}
         <div class="c-row">
-          <button class="c-btn" aria-label="Добавить фото" onClick={() => fileIn.current?.click()}>
+          <button class="c-btn" aria-label="Добавить фото" tabIndex={hidden ? -1 : undefined} onClick={() => fileIn.current?.click()}>
             <IconPhoto />
           </button>
           <textarea
@@ -116,6 +126,7 @@ export function Composer() {
             rows={1}
             placeholder="Написать…"
             aria-label="Текст записи"
+            tabIndex={hidden ? -1 : undefined}
             autocapitalize="sentences"
             value={value}
             onInput={(ev) => setText(ev.currentTarget.value)}
@@ -125,6 +136,7 @@ export function Composer() {
           <button
             class="c-btn c-done"
             aria-label="Готово"
+            tabIndex={hidden ? -1 : undefined}
             disabled={!can}
             onPointerDown={keepFocus}
             onMouseDown={keepFocus}

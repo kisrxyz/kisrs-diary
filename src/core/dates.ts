@@ -45,6 +45,11 @@ export function editorStamp(t: number): string {
   return `${dayMonthLabel(t)} · ${timeLabel(t)}`;
 }
 
+/** Результат поиска: «8 декабря 2026 · 23:41». */
+export function fullStamp(t: number): string {
+  return `${dayMonthLabel(t)} ${new Date(t).getFullYear()} · ${timeLabel(t)}`;
+}
+
 /** Титульный лист: «начат 14 ноября 2026». */
 export function startedLabel(t: number): string {
   return `начат ${dayMonthLabel(t)} ${new Date(t).getFullYear()}`;
@@ -100,6 +105,28 @@ export function groupByMonthAndDay<T extends { createdAt: number }>(items: reado
     month.count++;
   }
   return months;
+}
+
+export interface MonthInfo {
+  key: number;
+  name: string;
+  year: number;
+  count: number;
+}
+
+/** Оглавление (spec §3.3): месяцы от старых к новым и сколько в каждом записей. */
+export function monthsOf(items: readonly { createdAt: number }[]): MonthInfo[] {
+  const byKey = new Map<number, MonthInfo>();
+  for (const { createdAt } of items) {
+    const key = monthKey(createdAt);
+    const m = byKey.get(key);
+    if (m) m.count++;
+    else {
+      const d = new Date(createdAt);
+      byKey.set(key, { key, name: MONTHS[d.getMonth()], year: d.getFullYear(), count: 1 });
+    }
+  }
+  return [...byKey.values()].sort((a, b) => a.key - b.key);
 }
 
 /** Записи подряд с промежутком не больше 5 минут идут одной группой: время пишется только у первой. */

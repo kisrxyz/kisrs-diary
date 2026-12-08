@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  countLabel, dayKey, startsGroup, dayMonthLabel, dayTitle, editorStamp, ENTRY_FORMS, groupByMonthAndDay, monthKey, plural, startedLabel, timeLabel,
+  countLabel, dayKey, startsGroup, dayMonthLabel, dayTitle, editorStamp, ENTRY_FORMS, fullStamp, groupByMonthAndDay, monthKey, monthsOf, plural,
+  startedLabel, timeLabel,
 } from './dates';
 
 // Местное время: так же, как его видит владелец на телефоне.
@@ -36,6 +37,10 @@ describe('подписи дат', () => {
 
   it('шапка окна записи', () => {
     expect(editorStamp(at(2026, 12, 8, 9, 12))).toBe('8 декабря · 09:12');
+  });
+
+  it('результат поиска: день, месяц, год и время', () => {
+    expect(fullStamp(at(2026, 12, 8, 23, 41))).toBe('8 декабря 2026 · 23:41');
   });
 
   it('титульный лист', () => {
@@ -101,5 +106,22 @@ describe('startsGroup: время только у первой записи из
   it('цепочка: считается от предыдущей записи, а не от первой', () => {
     const times = [t0, t0 + 4 * min, t0 + 8 * min, t0 + 20 * min];
     expect(times.map((t, i) => startsGroup(times[i - 1], t))).toEqual([true, false, false, true]);
+  });
+});
+
+describe('monthsOf: оглавление', () => {
+  const e = (t: number) => ({ createdAt: t });
+
+  it('пустой дневник — пустое оглавление', () => {
+    expect(monthsOf([])).toEqual([]);
+  });
+
+  it('месяцы от старых к новым, у каждого число записей', () => {
+    const list = [e(at(2026, 12, 8)), e(at(2026, 11, 14)), e(at(2026, 12, 1)), e(at(2027, 1, 3)), e(at(2026, 11, 30, 23, 59))];
+    expect(monthsOf(list)).toEqual([
+      { key: 2026 * 12 + 10, name: 'Ноябрь', year: 2026, count: 2 },
+      { key: 2026 * 12 + 11, name: 'Декабрь', year: 2026, count: 2 },
+      { key: 2027 * 12, name: 'Январь', year: 2027, count: 1 },
+    ]);
   });
 });
