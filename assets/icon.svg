@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Иконка Kisr's Diary: тёмная записная книжка с наклейкой и бордовой ленточкой-закладкой на бумажном фоне.
+       Квадрат без скруглений и прозрачности: iOS и Android скругляют его сами (scripts/make-icons.mjs). -->
+  <rect width="512" height="512" fill="#F4EEE2" />
+  <!-- обложка и корешок -->
+  <rect x="142" y="96" width="228" height="300" rx="14" fill="#2B2420" />
+  <rect x="142" y="96" width="28" height="300" rx="10" fill="#1E1916" />
+  <!-- наклейка -->
+  <rect x="200" y="162" width="132" height="56" rx="5" fill="#F4EEE2" />
+  <!-- закладка -->
+  <path d="M310 380V440L329 423L348 440V380Z" fill="#8E3B2F" />
+</svg>

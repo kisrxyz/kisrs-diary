@@ -1,0 +1,20 @@
+node_modules/
+dist/
+dev-dist/
+test-results/
+playwright-report/
+.vite/
+*.log
+.DS_Store
+.env
+.env.*
+.claude/settings.local.json
+
+# Личные данные никогда не попадают в git (репозиторий открытый)
+*backup*.json
+/telegram-export*/
+
+# Только на Mac владельца: личная история и решения (spec), заметки для Claude, макет (в интернет не выкладывается)
+/docs/
+/CLAUDE.md
+/mockup/

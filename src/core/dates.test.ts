@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import {
+  countLabel, dayKey, startsGroup, dayMonthLabel, dayTitle, editorStamp, ENTRY_FORMS, groupByMonthAndDay, monthKey, plural, startedLabel, timeLabel,
+} from './dates';
+
+// Местное время: так же, как его видит владелец на телефоне.
+const at = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime();
+
+describe('plural', () => {
+  it.each([
+    [1, 'запись'], [2, 'записи'], [4, 'записи'], [5, 'записей'], [11, 'записей'], [12, 'записей'],
+    [14, 'записей'], [21, 'запись'], [22, 'записи'], [25, 'записей'], [101, 'запись'], [111, 'записей'], [0, 'записей'],
+  ])('%i → %s', (n, word) => {
+    expect(plural(n, ENTRY_FORMS)).toBe(word);
+  });
+
+  it('countLabel', () => {
+    expect(countLabel(14, ENTRY_FORMS)).toBe('14 записей');
+  });
+});
+
+describe('подписи дат', () => {
+  it('время с нулями', () => {
+    expect(timeLabel(at(2026, 12, 8, 9, 5))).toBe('09:05');
+    expect(timeLabel(at(2026, 12, 8, 23, 48))).toBe('23:48');
+  });
+
+  it('день и месяц в родительном падеже', () => {
+    expect(dayMonthLabel(at(2026, 11, 14))).toBe('14 ноября');
+  });
+
+  it('заголовок дня с днём недели', () => {
+    expect(dayTitle(at(2026, 12, 8))).toBe('8 декабря · вторник');
+    expect(dayTitle(at(2026, 11, 14))).toBe('14 ноября · суббота');
+  });
+
+  it('шапка окна записи', () => {
+    expect(editorStamp(at(2026, 12, 8, 9, 12))).toBe('8 декабря · 09:12');
+  });
+
+  it('титульный лист', () => {
+    expect(startedLabel(at(2026, 12, 8))).toBe('начат 8 декабря 2026');
+  });
+
+  it('ключи месяца и дня по местному времени', () => {
+    expect(monthKey(at(2026, 12, 31, 23, 59))).toBe(2026 * 12 + 11);
+    expect(monthKey(at(2027, 1, 1, 0, 0))).toBe(2027 * 12);
+    expect(dayKey(at(2026, 12, 8, 0, 1))).toBe('2026-12-08');
+    expect(dayKey(at(2026, 12, 8, 23, 59))).toBe('2026-12-08');
+  });
+});
+
+describe('groupByMonthAndDay', () => {
+  const e = (id: string, t: number) => ({ id, createdAt: t });
+
+  it('пустой список', () => {
+    expect(groupByMonthAndDay([])).toEqual([]);
+  });
+
+  it('сортирует от старых к новым и раскладывает по месяцам и дням', () => {
+    const items = [
+      e('c', at(2026, 12, 8, 8, 50)),
+      e('a', at(2026, 11, 14, 21, 10)),
+      e('b', at(2026, 11, 14, 21, 16)),
+      e('d', at(2026, 12, 8, 9, 30)),
+      e('x', at(2026, 11, 19, 23, 48)),
+    ];
+    const months = groupByMonthAndDay(items);
+    expect(months.map((m) => `${m.name} ${m.year}: ${m.count}`)).toEqual(['Ноябрь 2026: 3', 'Декабрь 2026: 2']);
+    expect(months[0]!.days.map((d) => d.key)).toEqual(['2026-11-14', '2026-11-19']);
+    expect(months[0]!.days[0]!.items.map((i) => i.id)).toEqual(['a', 'b']);
+    expect(months[1]!.days[0]!.items.map((i) => i.id)).toEqual(['c', 'd']);
+    expect(months[1]!.days[0]!.at).toBe(at(2026, 12, 8, 8, 50));
+  });
+
+  it('один и тот же месяц разных лет — разные главы', () => {
+    const months = groupByMonthAndDay([e('a', at(2026, 12, 1)), e('b', at(2027, 12, 1))]);
+    expect(months.map((m) => `${m.name} ${m.year}`)).toEqual(['Декабрь 2026', 'Декабрь 2027']);
+  });
+
+  it('не меняет исходный массив', () => {
+    const items = [e('b', at(2026, 12, 2)), e('a', at(2026, 12, 1))];
+    groupByMonthAndDay(items);
+    expect(items.map((i) => i.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('startsGroup: время только у первой записи из серии', () => {
+  const t0 = at(2026, 11, 28, 13, 2);
+  const min = 60 * 1000;
+  it('первая запись дня — всегда со временем', () => {
+    expect(startsGroup(undefined, t0)).toBe(true);
+  });
+  it('через 2 и ровно 5 минут — без времени', () => {
+    expect(startsGroup(t0, t0 + 2 * min)).toBe(false);
+    expect(startsGroup(t0, t0 + 5 * min)).toBe(false);
+  });
+  it('через 5 минут и 1 секунду — снова со временем', () => {
+    expect(startsGroup(t0, t0 + 5 * min + 1000)).toBe(true);
+  });
+  it('цепочка: считается от предыдущей записи, а не от первой', () => {
+    const times = [t0, t0 + 4 * min, t0 + 8 * min, t0 + 20 * min];
+    expect(times.map((t, i) => startsGroup(times[i - 1], t))).toEqual([true, false, false, true]);
+  });
+});

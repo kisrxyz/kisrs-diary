@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<p style="font:16px system-ui;padding:40px">Заполняю тестовыми записями…</p>
+<script>
+// Только для проверки в симуляторе (tools/ios-sim): выдуманные записи, не данные владельца.
+const S = ['Утро. Холодно, кофе, автобус опоздал на двадцать минут.', 'Зато успел дочитать главу.', 'Вечером позвоню маме.',
+  'Длинный день. Много думал о том, зачем вообще всё это записываю.', 'Наверное, чтобы через год открыть и удивиться.',
+  'Снег пошёл.', 'Опять не выспался - надо ложиться раньше.', 'Встретил старого знакомого у метро, поговорили минут десять.',
+  'Купил новую лампу на стол, стало уютнее.', 'Сегодня ничего особенного.', 'Гулял вдоль реки, было тихо и пусто.',
+  'Хочется куда-нибудь уехать на пару дней.', 'Прочитал интересную статью про сон.', 'Чай с лимоном спасает.'];
+const rnd = (i) => { let x = Math.sin(i * 9301 + 49297) * 233280; return x - Math.floor(x); };
+const rows = []; let t = new Date('2026-10-20T09:00').getTime(); let i = 0;
+while (t < new Date('2026-12-08T09:00').getTime()) {
+  const k = 1 + Math.floor(rnd(i) * 4); const lines = [];
+  for (let j = 0; j < k; j++) lines.push(S[Math.floor(rnd(i * 7 + j) * S.length)]);
+  const text = rnd(i + 3) > 0.7 ? lines.join('\n') : lines.join(' ');
+  rows.push({ id: 'seed-' + i, text, photoIds: [], createdAt: t, updatedAt: t });
+  if (rnd(i + 11) > 0.6) { t += 2 * 60 * 1000; rows.push({ id: 'seed-b' + i, text: S[i % S.length], photoIds: [], createdAt: t, updatedAt: t }); }
+  t += Math.floor((6 + rnd(i + 5) * 30) * 3600 * 1000); i++;
+}
+const r = indexedDB.open('kisrs-diary', 1);
+r.onupgradeneeded = () => {
+  const db = r.result;
+  db.createObjectStore('entries', { keyPath: 'id' }).createIndex('createdAt', 'createdAt');
+  db.createObjectStore('thoughts', { keyPath: 'id' }).createIndex('createdAt', 'createdAt');
+  db.createObjectStore('photos', { keyPath: 'id' });
+  db.createObjectStore('deleted', { keyPath: 'key' });
+  db.createObjectStore('settings', { keyPath: 'key' });
+  db.createObjectStore('sync', { keyPath: 'key' });
+};
+r.onsuccess = () => {
+  const db = r.result; const tx = db.transaction(['entries', 'thoughts', 'photos', 'deleted', 'sync'], 'readwrite');
+  for (const name of ['thoughts', 'photos', 'deleted', 'sync']) tx.objectStore(name).clear();
+  const st = tx.objectStore('entries'); st.clear(); rows.forEach((x) => st.put(x));
+  tx.oncomplete = () => { db.close(); location.replace('/'); };
+};
+</script>
