@@ -43,7 +43,7 @@ export const MIN_PASSWORD = 8;
 
 const MESSAGES: Record<GitHubErrorKind | 'public' | 'key' | 'nokey', string> = {
   auth: 'Ключ доступа не подходит. Вставь новый',
-  forbidden: 'У ключа доступа нет права записи в репозиторий. Создай новый ключ',
+  forbidden: 'У ключа доступа нет права записи. На GitHub открой ключ → «Edit» → Permissions → Contents: «Read and write»',
   notfound: 'Не вижу репозиторий. Проверь название и что ключ доступа к нему открыт',
   public: 'Репозиторий открытый. Записи в нём зашифрованы, но всё равно сделай его приватным',
   key: 'Пароль дневника в репозитории задали заново на другом устройстве. Отключи синхронизацию здесь и подключи снова с новым паролем',
@@ -266,6 +266,13 @@ function connectMessage(error: unknown): string {
   }
 }
 
+const hiddenRepo = (owner: string, repo: string) => ({
+  ok: false as const,
+  message:
+    `Ключ работает, но не видит ${owner}/${repo}. Проверь название. Если оно верное — на GitHub открой ключ → «Edit»: ` +
+    `«Only select repositories» → ${repo}, в Permissions — Contents: «Read and write». Потом нажми «Дальше» ещё раз`,
+});
+
 /** Шаг 1: ключ доступа подходит, репозиторий найден и приватный. hasKey — пароль уже придуман на другом устройстве. */
 export type RepoCheck =
   | { ok: true; token: string; config: SyncConfig; fullName: string; hasKey: boolean; keyFile: string | null }
@@ -279,7 +286,12 @@ export async function checkRepo(token: string, repoInput: string): Promise<RepoC
     const { login } = await getUser(key, fetchImpl);
     const target = parseRepoInput(repoInput, login);
     if (!target) return { ok: false, message: `Не понимаю название репозитория. Например: ${DEFAULT_REPO}` };
-    const info = await getRepo(key, target.owner, target.repo, fetchImpl);
+    const info = await getRepo(key, target.owner, target.repo, fetchImpl).catch((error: unknown) => {
+      // Ключ уже признан (getUser прошёл), значит, 404 — это репозиторий не выбран в ключе или название с ошибкой
+      if (error instanceof GitHubError && error.kind === 'notfound') return hiddenRepo(target.owner, target.repo);
+      throw error;
+    });
+    if ('message' in info) return info;
     if (!info.private) return { ok: false, message: MESSAGES.public };
     const [owner, repo] = info.fullName.split('/') as [string, string];
     const cfg: SyncConfig = { token: key, owner, repo, branch: info.defaultBranch };

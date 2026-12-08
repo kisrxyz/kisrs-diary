@@ -84,8 +84,8 @@ function Connect({ onDone }: { onDone: () => void }) {
             Создать ключ
           </a>
           <span class="note">
-            На странице выбери «Only select repositories» → <span class="nowrap">{DEFAULT_REPO}</span>, нажми «Generate token» и скопируй ключ. Для каждого
-            устройства — свой ключ.
+            В «Repository access» выбери «Only select repositories» → <span class="nowrap">{DEFAULT_REPO}</span>. Ниже, в Permissions, должно
+            быть Contents: «Read and write». Нажми «Generate token» и скопируй ключ. Для каждого устройства — свой ключ.
           </span>
         </li>
         <li>

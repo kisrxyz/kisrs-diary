@@ -77,7 +77,12 @@ describe('подключение', () => {
   it('неверный ключ доступа, открытый репозиторий, нет репозитория — понятный отказ', async () => {
     await initSync(db, fakeEnv());
     expect(await checkRepo('wrong', '')).toEqual({ ok: false, message: expect.stringContaining('Ключ доступа не подходит') });
-    expect(await checkRepo('right', 'no-such-repo')).toEqual({ ok: false, message: expect.stringContaining('Не вижу репозиторий') });
+    const hidden = (await checkRepo('right', 'no-such-repo')) as Extract<RepoCheck, { ok: false }>;
+    expect(hidden.ok).toBe(false);
+    // Ключ настоящий, но репозиторий ему не виден: так бывает, если в ключе не выбран репозиторий
+    expect(hidden.message).toContain('Ключ работает, но не видит kisr/no-such-repo');
+    expect(hidden.message).toContain('«Only select repositories» → no-such-repo');
+    expect(hidden.message).toContain('Contents');
     expect(await checkRepo('', '')).toEqual({ ok: false, message: 'Вставь ключ доступа' });
     gh = createFakeGitHub({ token: 'right', private: false });
     __setFetchForTests(gh.fetch);
