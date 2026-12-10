@@ -69,6 +69,15 @@ export function startedLabel(t: number): string {
   return `начат ${dayMonthLabel(t)} ${new Date(t).getFullYear()}`;
 }
 
+/** Даты книги в PDF: «8 декабря — 10 декабря 2026», «8 декабря 2026 — 3 марта 2027»; один день — «8 декабря 2026». */
+export function bookDates(first: number, last: number): string {
+  const y1 = new Date(first).getFullYear();
+  const y2 = new Date(last).getFullYear();
+  if (dayKey(first) === dayKey(last)) return `${dayMonthLabel(first)} ${y1}`;
+  if (y1 === y2) return `${dayMonthLabel(first)} — ${dayMonthLabel(last)} ${y2}`;
+  return `${dayMonthLabel(first)} ${y1} — ${dayMonthLabel(last)} ${y2}`;
+}
+
 /** Ключ месяца: год * 12 + месяц. Сравнимы и сортируются как числа. */
 export function monthKey(t: number): number {
   const d = new Date(t);

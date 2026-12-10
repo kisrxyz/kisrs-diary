@@ -26,6 +26,13 @@ while (t < new Date('2026-12-08T09:00').getTime()) {
   if (rnd(i + 11) > 0.6) { t += 2 * 60 * 1000; rows.push({ id: 'seed-b' + i, text: S[i % S.length], photoIds: [], createdAt: t, updatedAt: t }); }
   t += Math.floor((6 + rnd(i + 5) * 30) * 3600 * 1000); i++;
 }
+// «В этот день»: записи год и два года назад в сегодняшнее число (с фото и эмодзи — для книги в PDF).
+const now = new Date();
+const ago = (y, h, m) => new Date(now.getFullYear() - y, now.getMonth(), now.getDate(), h, m).getTime();
+pics.push({ id: 'ph-otd', createdAt: ago(1, 18, 20), ...(await photo(1400, 1000, 200)) });
+rows.push({ id: 'otd-1a', text: 'Первый снег. Долго гулял по набережной и замёрз 🙂', photoIds: ['ph-otd'], createdAt: ago(1, 18, 20), updatedAt: ago(1, 18, 20) });
+rows.push({ id: 'otd-1b', text: 'Вечером пили чай с друзьями ❤️', photoIds: [], createdAt: ago(1, 22, 5), updatedAt: ago(1, 22, 5) });
+rows.push({ id: 'otd-2', text: 'Переезд. Коробки повсюду, ничего не найти.\nЗато вид из окна - на реку.', photoIds: [], createdAt: ago(2, 11, 0), updatedAt: ago(2, 11, 0) });
 // Мысли (выдуманные пометки к известным цитатам) с заметками; одна запись и одна мысль — в корзине.
 const at = (x) => new Date(x).getTime();
 const note = (id, text, x) => ({ id, text, createdAt: at(x), updatedAt: at(x) });

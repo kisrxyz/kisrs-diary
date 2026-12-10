@@ -178,6 +178,31 @@ final class DiaryUITests: XCTestCase {
         field().tap(); sleep(2); shot("composer-keyboard")
     }
 
+    /// «В этот день» и книга в PDF (run.sh book): карточка над полем ввода, нажатие открывает ту запись; в страницах
+    /// карточки нет, а ручка показывает её над полем; «Скрыть до завтра»; «Ещё» → «Собрать PDF» → «Сохранить PDF»
+    /// открывает «Поделиться» с файлом → «Сохранить в Файлы».
+    func testBook() {
+        _ = pageButton("Поиск").waitForExistence(timeout: 15)
+        shot("start-memories")
+        webButton("Год назад").tap(); sleep(2); shot("memory-revealed")
+        drag(0.75, 0.25, .fast); drag(0.75, 0.25, .fast); drag(0.75, 0.25, .fast); sleep(2); shot("back-to-bottom")
+        pageButton("Листать страницы").tap(); sleep(2); shot("pages-last-entry")
+        pageButton("Написать").tap(); sleep(2); shot("pen-card-above-composer")
+        point(0.5, 0.3).tap(); sleep(1)
+        pageButton("Листать страницы").tap(); sleep(2)
+        pageButton("Читать лентой").tap(); sleep(2)
+        pageButton("Скрыть до завтра").tap(); sleep(1); shot("memories-hidden")
+        point(0.92, 0.1).tap(); sleep(1); shot("more")
+        drag(0.85, 0.35); sleep(1); shot("more-scrolled")
+        pageButton("Собрать PDF").tap(); sleep(1); shot("pdf-working")
+        let save = pageButton("Сохранить PDF")
+        _ = save.waitForExistence(timeout: 60); sleep(1); shot("pdf-ready")
+        save.tap(); sleep(3); shot("share-sheet")
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Файл' OR label CONTAINS 'Save to Files'")).firstMatch.tap()
+        sleep(3); shot("save-to-files")
+        any("Сохранить", "Save").tap(); sleep(2); shot("saved")
+    }
+
     func any(_ labels: String...) -> XCUIElement {
         let p = NSPredicate(format: "label IN %@", labels)
         return app.descendants(matching: .any).matching(p).firstMatch

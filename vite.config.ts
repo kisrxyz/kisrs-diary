@@ -18,7 +18,8 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       workbox: {
-        globPatterns: ['**/*.{js,css,html,woff2,png,svg,webmanifest}'],
+        // ttf — Lora для книги в PDF (src/pdf): собирается и без сети.
+        globPatterns: ['**/*.{js,css,html,woff2,ttf,png,svg,webmanifest}'],
         // Вьетнамский набор Lora русскому дневнику не нужен; такие буквы, если встретятся, нарисует системный шрифт.
         globIgnores: ['**/*-vietnamese-*.woff2'],
         cleanupOutdatedCaches: true,
@@ -42,4 +43,6 @@ export default defineConfig({
     }),
   ],
   define: { 'import.meta.env.APP_VERSION': JSON.stringify(version) },
+  // Код книги в PDF (pdf-lib, шрифты, переносы) — отдельный файл ~1,2 МБ: грузится только по «Собрать PDF».
+  build: { chunkSizeWarningLimit: 1300 },
 });

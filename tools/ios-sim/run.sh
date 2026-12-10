@@ -1,11 +1,11 @@
 #!/bin/sh
 # Проверка дневника на iPhone 15 Pro в симуляторе Xcode: настоящий Safari, касания, экранная клавиатура.
-#   tools/ios-sim/run.sh [scroll|menu|pages|thoughts|home|sync|all] [light|dark]
+#   tools/ios-sim/run.sh [scroll|menu|pages|thoughts|home|sync|book|all] [light|dark]
 # Собирает приложение, кладёт рядом тестовую копию с выдуманными записями и отладочной плашкой (порт 4175),
 # прогоняет проверку и пишет скриншоты и видео в tools/ios-sim/.out/<проверка>/.
 # sync — отдельная сборка, которая ходит в поддельный GitHub на этом Mac (fake-github.mjs, порт 4176).
 # Ей нужен безопасный адрес (шифрование есть только там), поэтому она открывается на 127.0.0.1:4177,
-# без service worker.
+# без service worker. Так же открывается book: окно «Поделиться» с файлом PDF Safari даёт только на безопасном адресе.
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$HERE/../.."
@@ -22,8 +22,9 @@ URL="http://$HOST:$PORT/"
 
 # 1. Сборка и тестовая копия: при первом открытии сама заполняется выдуманными записями (seed.html).
 mkdir -p "$OUT"
+SECURE=
+if [ "$WHAT" = sync ] || [ "$WHAT" = book ]; then SECURE=1; HOST=127.0.0.1; PORT=4177; URL="http://$HOST:$PORT/"; fi
 if [ "$WHAT" = sync ]; then
-  HOST=127.0.0.1; PORT=4177; URL="http://$HOST:$PORT/"
   (cd "$ROOT" && VITE_GITHUB_API=http://127.0.0.1:4176 npx vite build --outDir "$OUT/build-sync" --emptyOutDir > /dev/null)
   BUILD="$OUT/build-sync"
 else
@@ -31,10 +32,13 @@ else
   BUILD="$ROOT/dist"
 fi
 rm -rf "$WEB"; cp -R "$BUILD" "$WEB"; cp "$HERE/seed.html" "$HERE/overlay.js" "$WEB/"
-[ "$WHAT" = sync ] && rm -f "$WEB/sw.js" "$WEB"/workbox-*.js
+[ -n "$SECURE" ] && rm -f "$WEB/sw.js" "$WEB"/workbox-*.js
 # Каждый прогон — с чистого дневника: выдуманные записи, без синхронизации и удалённого.
+# «В этот день» внизу ленты видна только в проверке book: остальные нажимают на записи там, где стоит карточка.
 RUNID=$(date +%s)
-sed -e "s#<head>#<head><script>localStorage.setItem('kd-theme','$THEME');localStorage.setItem('kd-read','scroll');if(localStorage.getItem('kd-seeded')!=='$RUNID'){localStorage.setItem('kd-seeded','$RUNID');location.replace('/seed.html');}</script>#" \
+OTD="localStorage.removeItem('kd-otd-hidden')"
+[ "$WHAT" = book ] || OTD="var d=new Date(),p=function(n){return String(n).padStart(2,'0')};localStorage.setItem('kd-otd-hidden',d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()))"
+sed -e "s#<head>#<head><script>localStorage.setItem('kd-theme','$THEME');localStorage.setItem('kd-read','scroll');$OTD;if(localStorage.getItem('kd-seeded')!=='$RUNID'){localStorage.setItem('kd-seeded','$RUNID');location.replace('/seed.html');}</script>#" \
     -e 's#</body>#<script src="/overlay.js"></script></body>#' "$BUILD/index.html" > "$WEB/index.html"
 # Без кэша: иначе Safari покажет страницу прошлого прогона (с другой темой или старой сборкой).
 python3 -c "
@@ -79,5 +83,6 @@ case $WHAT in
   home) run home-$THEME testHome ;;
   thoughts) run thoughts-$THEME testThoughts ;;
   sync) run sync-$THEME testSync ;;
+  book) run book-$THEME testBook ;;
   all) run scroll-$THEME testScroll; run menu-$THEME testMenu; run pages-$THEME testPages; run thoughts-$THEME testThoughts; run home-$THEME testHome ;;
 esac

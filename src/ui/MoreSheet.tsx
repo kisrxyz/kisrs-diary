@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { cryptoAvailable } from '../core/crypto';
 import { countLabel, ENTRY_FORMS, THOUGHT_FORMS } from '../core/dates';
+import { entries } from '../state/diary';
+import { buildPdf, diaryYears, pdfState, pdfTarget, pdfYear, resetPdf, savePdf, sizeLabel } from '../state/pdf';
 import { keepPlace } from '../state/reading';
 import { disconnectSync, syncNow, syncStatus, syncView } from '../state/sync';
 import { textSize, TEXT_SIZES, themePref, type ThemePref } from '../state/theme';
@@ -19,7 +21,9 @@ const SIZE_NAMES = ['Мелкий', 'Обычный', 'Крупный', 'Оче�
 export function MoreSheet() {
   const open = moreOpen.value;
   useEffect(() => {
-    if (open) void loadTrash();
+    if (!open) return;
+    void loadTrash();
+    resetPdf();
   }, [open]);
   if (!open) return null;
   const close = () => (moreOpen.value = false);
@@ -57,6 +61,8 @@ export function MoreSheet() {
         </div>
         <h4>Синхронизация</h4>
         <SyncSection />
+        <h4>Книга в PDF</h4>
+        <PdfSection />
         <h4>Корзина</h4>
         <button
           class="row trash-link"
@@ -71,6 +77,61 @@ export function MoreSheet() {
         <p class="note version">Версия {import.meta.env.APP_VERSION}</p>
       </section>
     </>
+  );
+}
+
+const PAGE_FORMS = ['страница', 'страницы', 'страниц'] as const;
+
+/**
+ * Дневник одной книгой в PDF: весь или за год. На Mac файл сразу скачивается, на iPhone — «Сохранить PDF»
+ * открывает «Поделиться» (окно открывается только по нажатию, поэтому кнопка вторая).
+ */
+function PdfSection() {
+  const s = pdfState.value;
+  const year = pdfTarget();
+  if (!entries.value.length) return <p class="note pdf">Книга появится с первой записью.</p>;
+  const years = diaryYears();
+  const working = s.phase === 'working';
+  return (
+    <div class="pdf">
+      <p class="note">
+        Дневник как настоящая книга: титульный лист, оглавление, месяцы — главы, фото на своих местах. Собирается здесь, на
+        устройстве, и никуда не отправляется.
+      </p>
+      {years.length > 1 && (
+        <div class="seg">
+          {[null, ...years].map((y) => (
+            <button
+              key={y ?? 'all'}
+              aria-pressed={year === y}
+              disabled={working}
+              onClick={() => {
+                pdfYear.value = y;
+                resetPdf();
+              }}
+            >
+              {y ?? 'Весь дневник'}
+            </button>
+          ))}
+        </div>
+      )}
+      {s.phase === 'ready' && !s.downloaded ? (
+        <button class="btn" onClick={() => void savePdf()}>
+          Сохранить PDF
+        </button>
+      ) : (
+        <button class="btn" disabled={working} onClick={() => void buildPdf()}>
+          {working ? 'Собираю…' : 'Собрать PDF'}
+        </button>
+      )}
+      {s.phase === 'ready' && (
+        <p class="note pdf-done" aria-live="polite">
+          {countLabel(s.pages, PAGE_FORMS)} · {sizeLabel(s.file.size)}
+          {s.downloaded ? ' · файл в «Загрузках»' : ''}
+        </p>
+      )}
+      {s.phase === 'error' && <p class="note sync-err pdf-done">Не получилось собрать PDF. Попробуй ещё раз.</p>}
+    </div>
   );
 }
 

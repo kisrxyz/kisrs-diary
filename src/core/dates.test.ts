@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  countLabel, dayKey, startsGroup, dayMonthLabel, dayTitle, editorStamp, ENTRY_FORMS, fullStamp, groupByMonthAndDay, monthKey, monthsOf, plural,
+  bookDates, countLabel, dayKey, startsGroup, dayMonthLabel, dayTitle, editorStamp, ENTRY_FORMS, fullStamp, groupByMonthAndDay, monthKey, monthsOf, plural,
   NOTE_FORMS, startedLabel, THOUGHT_FORMS, thoughtDay, timeLabel, trashLeftLabel,
 } from './dates';
 
@@ -33,6 +33,12 @@ describe('подписи дат', () => {
   it('заголовок дня с днём недели', () => {
     expect(dayTitle(at(2026, 12, 8))).toBe('8 декабря · вторник');
     expect(dayTitle(at(2026, 11, 14))).toBe('14 ноября · суббота');
+  });
+
+  it('даты книги на титульном листе: год пишется один раз, если он общий', () => {
+    expect(bookDates(at(2026, 12, 8, 9), at(2026, 12, 8, 23))).toBe('8 декабря 2026');
+    expect(bookDates(at(2026, 12, 8), at(2026, 12, 10))).toBe('8 декабря — 10 декабря 2026');
+    expect(bookDates(at(2026, 12, 8), at(2027, 3, 3))).toBe('8 декабря 2026 — 3 марта 2027');
   });
 
   it('шапка окна записи', () => {
