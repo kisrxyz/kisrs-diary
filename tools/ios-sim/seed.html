@@ -26,6 +26,21 @@ while (t < new Date('2026-12-08T09:00').getTime()) {
   if (rnd(i + 11) > 0.6) { t += 2 * 60 * 1000; rows.push({ id: 'seed-b' + i, text: S[i % S.length], photoIds: [], createdAt: t, updatedAt: t }); }
   t += Math.floor((6 + rnd(i + 5) * 30) * 3600 * 1000); i++;
 }
+// Мысли (выдуманные пометки к известным цитатам) с заметками; одна запись и одна мысль — в корзине.
+const at = (x) => new Date(x).getTime();
+const note = (id, text, x) => ({ id, text, createdAt: at(x), updatedAt: at(x) });
+const thoughts = [
+  { id: 'th-1', text: 'Пока мы откладываем жизнь, она проходит.', source: 'Сенека, «Нравственные письма к Луцилию»', createdAt: at('2026-11-16T19:20'), updatedAt: at('2026-11-16T19:20'),
+    notes: [note('nt-1', 'Прочитал в метро. Зацепило, потому что как раз всё откладываю на «после Нового года».', '2026-11-16T19:31'),
+            note('nt-2', 'Перечитал через неделю — уже не так остро, но всё равно про меня.', '2026-11-23T22:05')] },
+  { id: 'th-2', text: 'Не обязательно всё понимать, чтобы жить хорошо.', source: 'услышал в электричке', createdAt: at('2026-11-21T09:12'), updatedAt: at('2026-11-21T09:12'), notes: [] },
+  { id: 'th-3', text: 'Делай медленно, получится быстрее.', source: 'тренер в зале', createdAt: at('2026-11-30T18:45'), updatedAt: at('2026-11-30T18:45'),
+    notes: [note('nt-3', 'Про штангу, но вообще про всё.', '2026-11-30T18:50')] },
+  { id: 'th-4', text: 'Краткость — сестра таланта.', source: 'Чехов, из письма брату', createdAt: at('2026-12-03T21:05'), updatedAt: at('2026-12-03T21:05') },
+  { id: 'th-5', text: 'Усталость — не лень. Это просто сигнал, что пора остановиться.', createdAt: at('2026-12-06T23:30'), updatedAt: at('2026-12-06T23:30') },
+  { id: 'th-x', text: 'Эта мысль лежит в корзине.', source: 'для проверки', createdAt: at('2026-11-02T10:00'), updatedAt: Date.now() - 3 * 864e5, deletedAt: Date.now() - 3 * 864e5 },
+];
+rows.push({ id: 'seed-trash', text: 'Эта запись лежит в корзине.', photoIds: [], createdAt: at('2026-11-05T12:00'), updatedAt: Date.now() - 864e5, deletedAt: Date.now() - 864e5 });
 const r = indexedDB.open('kisrs-diary', 1);
 r.onupgradeneeded = () => {
   const db = r.result;
@@ -39,6 +54,7 @@ r.onupgradeneeded = () => {
 r.onsuccess = () => {
   const db = r.result; const tx = db.transaction(['entries', 'thoughts', 'photos', 'deleted', 'sync'], 'readwrite');
   for (const name of ['thoughts', 'photos', 'deleted', 'sync']) tx.objectStore(name).clear();
+  thoughts.forEach((x) => tx.objectStore('thoughts').put(x));
   const st = tx.objectStore('entries'); st.clear(); rows.forEach((x) => st.put(x));
   pics.forEach((x) => tx.objectStore('photos').put(x));
   tx.oncomplete = () => { db.close(); location.replace('/'); };

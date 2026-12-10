@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { Composer } from './features/Composer';
 import { Feed } from './features/Feed';
-import { PagerBar, usePaging } from './features/Pages';
-import { cancelEdit, editing, entries, loadError, photos, ready } from './state/diary';
-import { doneWriting, startWriting, takePending, view, writing } from './state/reading';
+import { edgeAt, PagerBar, usePaging } from './features/Pages';
+import { ThoughtPage, ThoughtsFeed } from './features/Thoughts';
+import { cancelEdit, closeThought, editing, entries, loadError, openThought, photos, ready, thoughts } from './state/diary';
+import { book as bookName, doneWriting, startWriting, takePending, thoughtOpen, view, writing } from './state/reading';
+import { textSize } from './state/theme';
 import { bookScrolled, closeOverlays, focusComposer, hideKeyboard, menuAt, openSearch } from './state/ui';
-import { isStuck, layoutPages, leavePages, onBookScrolled, reveal, setBook, spreadOn, toBottom } from './ui/book';
-import { Header } from './ui/Header';
+import { isStuck, layoutPages, leavePages, onBookScrolled, returnTo, reveal, setBook, spreadOn, toBottom } from './ui/book';
+import { BookMenu, Header } from './ui/Header';
 import { ItemMenu } from './ui/ItemMenu';
 import { MoreSheet } from './ui/MoreSheet';
 import { PhotoViewer } from './ui/PhotoViewer';
@@ -14,8 +16,10 @@ import { SearchPanel } from './ui/Search';
 import { SyncPanel } from './ui/SyncPanel';
 import { TocSheet } from './ui/TocSheet';
 import { Toast } from './ui/Toast';
+import { TrashPanel } from './ui/TrashPanel';
 
 const LONG_PRESS_MS = 450;
+const touchOnly = matchMedia('(hover: none)');
 
 export function App() {
   if (loadError.value) return <div class="fatal">{loadError.value}</div>;
@@ -29,6 +33,8 @@ function Diary() {
   const flow = useRef<HTMLDivElement>(null);
   const v = view.value;
   const spread = spreadOn.value;
+  const open = thoughtOpen.value;
+  const b = bookName.value;
   useFrame(shell, book, flow);
   useView(book);
   useItemMenu(book);
@@ -42,8 +48,8 @@ function Diary() {
         <div class="stage">
           <main class={'book ' + v + (paging && spread ? ' spread' : '')} ref={book}>
             <div class="clip">
-              <div class="flow" ref={flow}>
-                <Feed />
+              <div class={'flow' + (open ? ' thread' : b === 'thoughts' ? ' thoughts' : '')} ref={flow}>
+                {open ? <ThoughtPage id={open} /> : b === 'thoughts' ? <ThoughtsFeed /> : <Feed />}
                 <div class="end" />
               </div>
             </div>
@@ -54,9 +60,11 @@ function Diary() {
         {paging && <PagerBar />}
       </div>
       <ItemMenu />
+      <BookMenu />
       <TocSheet />
       <SearchPanel />
       <MoreSheet />
+      <TrashPanel />
       <PhotoViewer />
       <SyncPanel />
     </>
@@ -64,13 +72,17 @@ function Diary() {
 }
 
 /**
- * Лента или страницы. После смены вида, правки, синхронизации или нового фото страницы раскладываются заново,
- * и книга остаётся на той же записи. Куда встать после смены вида, говорит state/reading (takePending).
+ * Лента или страницы. После смены вида или книги, правки, синхронизации, нового фото или размера текста страницы
+ * раскладываются заново, и книга остаётся на той же записи. Куда встать после смены, говорит state/reading (takePending).
  */
 function useView(book: { current: HTMLElement | null }): void {
   const v = view.value;
   const list = entries.value;
+  const ths = thoughts.value;
   const ph = photos.value;
+  const b = bookName.value;
+  const open = thoughtOpen.value;
+  const size = textSize.value;
   useLayoutEffect(() => {
     const at = takePending();
     if (v === 'pages') {
@@ -80,7 +92,7 @@ function useView(book: { current: HTMLElement | null }): void {
       leavePages();
       if (at) reveal(at, 'instant');
     }
-  }, [v, list, ph]);
+  }, [v, list, ths, ph, b, open, size]);
 }
 
 /**
@@ -161,9 +173,16 @@ function useItemMenu(ref: { current: HTMLElement | null }): void {
     let fired = false;
     let suppressUntil = 0;
     const itemAt = (ev: Event) => (ev.target as Element | null)?.closest<HTMLElement>('[data-menu]') ?? null;
-    const open = (el: HTMLElement, px: number, py: number) => (menuAt.value = { id: el.dataset.menu!, x: px, y: py });
+    // data-menu: «entry:<id>», «thought:<id>» или «note:<id>».
+    const open = (el: HTMLElement, px: number, py: number) => {
+      const [kind, id] = el.dataset.menu!.split(':') as ['entry' | 'thought' | 'note', string];
+      menuAt.value = { kind, id, x: px, y: py };
+    };
 
+    // Набирал текст, когда коснулся ленты: к нажатию iOS уже уберёт фокус с поля, поэтому запоминаем сейчас.
+    let typedAtTouch = false;
     const onStart = (ev: TouchEvent) => {
+      typedAtTouch = !!document.activeElement?.closest('.composer');
       const t = ev.touches[0]!;
       x = t.clientX;
       y = t.clientY;
@@ -201,9 +220,19 @@ function useItemMenu(ref: { current: HTMLElement | null }): void {
         ev.preventDefault();
       }
     };
-    // Как в Telegram: нажатие на ленту прячет клавиатуру.
+    // Как в Telegram: нажатие на ленту прячет клавиатуру. Нажатие на мысль в списке открывает её страницу
+    // (в режиме страниц — если не у края: там листание).
     const onBookClick = (ev: MouseEvent) => {
-      if (!(ev.target as Element).closest('button')) hideKeyboard();
+      const t = ev.target as Element;
+      // На телефоне первое касание при открытой клавиатуре только прячет её — мысль под пальцем не открывается.
+      const typing = touchOnly.matches && typedAtTouch;
+      typedAtTouch = false;
+      if (!t.closest('button')) hideKeyboard();
+      if (typing) return;
+      const card = t.closest<HTMLElement>('[data-open]');
+      if (!card || ev.defaultPrevented || edgeAt(ev.clientX, book)) return;
+      if (String(getSelection() ?? '').length) return; // на Mac выделял текст мысли
+      openThought(card.dataset.open!, returnTo(card.dataset.open!));
     };
 
     book.addEventListener('touchstart', onStart, { passive: true });
@@ -241,6 +270,11 @@ function useShortcuts(): void {
         } else if (writing.value) {
           ev.preventDefault();
           doneWriting(null);
+        } else if (thoughtOpen.value) {
+          // На странице мысли: из поля — просто убрать фокус, иначе — обратно к списку.
+          ev.preventDefault();
+          if ((ev.target as Element | null)?.closest?.('input, textarea')) hideKeyboard();
+          else void closeThought();
         }
       } else if (cmd && ev.key.toLowerCase() === 'n') {
         ev.preventDefault();

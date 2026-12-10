@@ -107,6 +107,49 @@ final class DiaryUITests: XCTestCase {
         pageButton("Читать лентой").tap(); sleep(2); shot("back-to-feed")
     }
 
+    /// Кнопка страницы по началу подписи; если Safari показывает её не кнопкой (заголовок с кнопкой) — любой элемент.
+    func webButton(_ prefix: String) -> XCUIElement {
+        let p = NSPredicate(format: "label BEGINSWITH %@", prefix)
+        let b = app.webViews.buttons.matching(p).firstMatch
+        return b.exists ? b : app.webViews.descendants(matching: .any).matching(p).firstMatch
+    }
+
+    /// «Мысли»: переключить книгу, мысль с «откуда» на экранной клавиатуре, страница мысли и заметка, меню заметки
+    /// и «Вернуть», назад к списку, список страницами, корзина.
+    func testThoughts() {
+        _ = pageButton("Поиск").waitForExistence(timeout: 15)
+        shot("start")
+        webButton("Дневник").tap(); sleep(1); shot("book-menu")
+        webButton("Мысли").tap(); sleep(2); shot("thoughts")
+        field().tap(); sleep(2); shot("thought-keyboard-source")
+        field().typeText("A new thought"); sleep(1); shot("thought-typed")
+        let src = app.webViews.textFields["Откуда"]
+        src.tap(); sleep(1); shot("source-focused")
+        src.typeText("a friend"); sleep(1); shot("source-typed")
+        pageButton("Готово").tap(); sleep(2); shot("thought-sent")
+        // Касание списка при открытой клавиатуре только прячет её, второе — открывает мысль.
+        point(0.5, 0.3).tap(); sleep(1); shot("keyboard-hidden")
+        drag(0.3, 0.6); sleep(1)
+        app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Делай медленно'")).firstMatch.tap(); sleep(2); shot("thought-page")
+        field().tap(); sleep(2); shot("note-keyboard")
+        field().typeText("Note one"); sleep(1)
+        pageButton("Готово").tap(); sleep(2); shot("note-sent")
+        pressEntry("Note one"); sleep(1); shot("note-menu")
+        pageButton("Удалить").tap(); sleep(1); shot("note-deleted")
+        pageButton("Вернуть").tap(); sleep(2); shot("note-restored")
+        point(0.5, 0.3).tap(); sleep(1)
+        webButton("Мысли").tap(); sleep(2); shot("back-to-list")
+        pageButton("Листать страницы").tap(); sleep(2); shot("thoughts-pages")
+        hdrag(0.15, 0.85); sleep(1); shot("thoughts-pages-back")
+        point(0.5, 0.45).tap(); sleep(2); shot("tap-card-in-pages")
+        if webButton("Мысли").exists && !pageButton("Листать страницы").exists { webButton("Мысли").tap(); sleep(2) }
+        shot("back-to-pages")
+        pageButton("Читать лентой").tap(); sleep(1)
+        point(0.92, 0.1).tap(); sleep(1); shot("more")
+        webButton("Открыть корзину").tap(); sleep(2); shot("trash")
+        webButton("Вернуть").tap(); sleep(1); shot("trash-restored")
+    }
+
     /// Синхронизация с поддельным GitHub (run.sh sync): «Ещё» → «Настроить» → ключ → пароль.
     /// В поля пароля симулятор не пропускает набор от XCUITest (даже на пустой странице), поэтому как человек:
     /// ключ вставляем из буфера, пароль берём тот, что предлагает Safari («Сохранить и заполнить»).

@@ -58,6 +58,16 @@ export function snippet(text: string, query: string, before = 50, after = 70): S
   };
 }
 
+/** Начало текста для подписи: первая строка, не длиннее max знаков, по целому слову, с «…». */
+export function shorten(text: string, max: number): string {
+  const line = text.split('\n')[0]!.trim();
+  const cut = line.length > max;
+  if (!cut) return line === text.trim() ? line : line + '…';
+  const s = line.lastIndexOf(' ', max);
+  const head = (s > 0 ? line.slice(0, s) : line.slice(0, max)).replace(/[\s,;:—–-]+$/, '');
+  return head + '…';
+}
+
 /** Есть ли запрос в каком-нибудь из полей. */
 export function matches(query: string, ...fields: (string | undefined)[]): boolean {
   const q = foldForSearch(query.trim());

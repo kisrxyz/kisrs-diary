@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { cryptoAvailable } from '../core/crypto';
+import { countLabel, ENTRY_FORMS, THOUGHT_FORMS } from '../core/dates';
+import { keepPlace } from '../state/reading';
 import { disconnectSync, syncNow, syncStatus, syncView } from '../state/sync';
-import { themePref, type ThemePref } from '../state/theme';
-import { moreOpen, syncPanel } from '../state/ui';
+import { textSize, TEXT_SIZES, themePref, type ThemePref } from '../state/theme';
+import { loadTrash, trashItems } from '../state/trash';
+import { moreOpen, syncPanel, trashOpen } from '../state/ui';
+import { anchor } from './book';
 
 const THEMES: [ThemePref, string][] = [
   ['system', 'Как в системе'],
@@ -10,8 +14,14 @@ const THEMES: [ThemePref, string][] = [
   ['dark', 'Ночная'],
 ];
 
+const SIZE_NAMES = ['Мелкий', 'Обычный', 'Крупный', 'Очень крупный'];
+
 export function MoreSheet() {
-  if (!moreOpen.value) return null;
+  const open = moreOpen.value;
+  useEffect(() => {
+    if (open) void loadTrash();
+  }, [open]);
+  if (!open) return null;
   const close = () => (moreOpen.value = false);
   return (
     <>
@@ -26,13 +36,52 @@ export function MoreSheet() {
             </button>
           ))}
         </div>
+        <h4>Размер текста</h4>
+        <div class="seg sizes">
+          {TEXT_SIZES.map((n, i) => (
+            <button
+              key={n}
+              aria-pressed={textSize.value === n}
+              aria-label={SIZE_NAMES[i]}
+              style={{ fontSize: n - 1 + 'px' }}
+              onClick={() => {
+                if (textSize.value === n) return;
+                // Книга после смены размера остаётся на той же записи.
+                keepPlace(anchor());
+                textSize.value = n;
+              }}
+            >
+              Аа
+            </button>
+          ))}
+        </div>
         <h4>Синхронизация</h4>
         <SyncSection />
-        <p class="note">Удалённое 30 дней лежит в корзине, потом стирается само.</p>
-        <p class="note">Версия {import.meta.env.APP_VERSION}</p>
+        <h4>Корзина</h4>
+        <button
+          class="row trash-link"
+          onClick={() => {
+            close();
+            trashOpen.value = true;
+          }}
+        >
+          <span class="n">Открыть корзину</span>
+          <span class="c">{trashLabel()}</span>
+        </button>
+        <p class="note version">Версия {import.meta.env.APP_VERSION}</p>
       </section>
     </>
   );
+}
+
+/** «2 записи, 1 мысль» или «пусто». */
+function trashLabel(): string {
+  const items = trashItems.value;
+  if (!items) return '';
+  const e = items.filter((x) => x.kind === 'entries').length;
+  const t = items.length - e;
+  if (!e && !t) return 'пусто';
+  return [e ? countLabel(e, ENTRY_FORMS) : '', t ? countLabel(t, THOUGHT_FORMS) : ''].filter(Boolean).join(', ');
 }
 
 function SyncSection() {

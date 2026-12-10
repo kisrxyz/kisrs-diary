@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanText, foldForSearch, matches, snippet, typography } from './text';
+import { cleanText, foldForSearch, matches, shorten, snippet, typography } from './text';
 
 describe('cleanText: переносы как в Telegram', () => {
   it('каждый перенос остаётся строкой, пустые строки внутри остаются', () => {
@@ -59,5 +59,17 @@ describe('typography', () => {
   });
   it('тире в начале строки (диалог)', () => {
     expect(typography('- Привет.\n- Привет.')).toBe('— Привет.\n— Привет.');
+  });
+});
+
+describe('shorten', () => {
+  it('короткий текст как есть, первая строка', () => {
+    expect(shorten('Коротко.', 40)).toBe('Коротко.');
+    expect(shorten('Первая строка\nвторая', 40)).toBe('Первая строка…');
+  });
+
+  it('длинный режется по слову', () => {
+    expect(shorten('Пока мы откладываем жизнь, она проходит.', 20)).toBe('Пока мы откладываем…');
+    expect(shorten('Оченьдлинноеслово без пробелов', 10)).toBe('Оченьдлинн…');
   });
 });

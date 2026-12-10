@@ -14,13 +14,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Kisr’s Diary</title>
-    <!-- Тема до первой отрисовки, чтобы ночью не мигнул светлый экран. Ключ — как в src/state/theme.ts. -->
+    <!-- Тема и размер текста до первой отрисовки, чтобы ночью не мигнул светлый экран. Ключи — как в src/state/theme.ts. -->
     <script>
       try {
         var t = localStorage.getItem('kd-theme');
         var dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
         if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#000000');
+        var size = localStorage.getItem('kd-size');
+        if (size) document.documentElement.style.setProperty('--size', size + 'px');
       } catch (e) {}
     </script>
   </head>

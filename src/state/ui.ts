@@ -1,10 +1,14 @@
 import { signal } from '@preact/signals';
 import type { Id } from '../core/types';
 
-/** Меню записи у точки нажатия (долгое нажатие или правая кнопка). */
-export const menuAt = signal<{ id: Id; x: number; y: number } | null>(null);
+/** Меню записи, мысли или заметки у точки нажатия (долгое нажатие или правая кнопка). */
+export const menuAt = signal<{ kind: 'entry' | 'thought' | 'note'; id: Id; x: number; y: number } | null>(null);
+/** Выбор книги под её названием в шапке. */
+export const bookMenuAt = signal<{ x: number; y: number } | null>(null);
 /** Шторка «Ещё». */
 export const moreOpen = signal(false);
+/** Корзина. */
+export const trashOpen = signal(false);
 /** Экран синхронизации: подключение или новый пароль. */
 export const syncPanel = signal<'connect' | 'password' | null>(null);
 /** Фото на весь экран. */
@@ -57,7 +61,7 @@ export function closeSearch(): void {
 
 /** Открыто что-нибудь поверх книги. */
 export function anyOverlay(): boolean {
-  return !!(menuAt.value || moreOpen.value || viewerPhoto.value || syncPanel.value || tocOpen.value || searchOpen.value);
+  return !!(menuAt.value || bookMenuAt.value || moreOpen.value || trashOpen.value || viewerPhoto.value || syncPanel.value || tocOpen.value || searchOpen.value);
 }
 
 /** Закрыть всё открытое поверх ленты. true — если было что закрывать. */
@@ -71,7 +75,12 @@ export function closeOverlays(): boolean {
     viewerPhoto.value = null;
     return true;
   }
+  if (trashOpen.value && !menuAt.value) {
+    trashOpen.value = false;
+    return true;
+  }
   menuAt.value = null;
+  bookMenuAt.value = null;
   moreOpen.value = false;
   tocOpen.value = null;
   if (searchOpen.value) closeSearch();

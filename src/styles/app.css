@@ -63,12 +63,20 @@ svg { display: block; }
   transition: border-color .2s, background-color .3s;
 }
 .top.lined { border-bottom-color: var(--line); }
-.top-title { margin: 0; padding: 0 10px; font-family: var(--serif); font-size: 20px; font-weight: 500; }
+/* название книги — по нему переключаешься на другую; на странице мысли вместо него «‹ Мысли» */
+.book-switch, .back {
+  display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; min-width: 0;
+  font-family: var(--serif); font-size: 20px; font-weight: 500; border-radius: 12px;
+}
+.book-title { margin: 0; font: inherit; min-width: 0; }
+.book-switch svg { width: 15px; height: 15px; color: var(--muted); margin-top: 2px; flex: none; }
+.back { font-size: 18px; padding-left: 4px; }
+.back svg { width: 22px; height: 22px; flex: none; }
 .spacer { flex: 1; }
 .icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; }
 .icon-btn svg { width: 21px; height: 21px; }
-.icon-btn:active { background: var(--hover); }
-@media (hover: hover) and (pointer: fine) { .icon-btn:hover { background: var(--hover); } }
+.icon-btn:active, .book-switch:active, .back:active { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { .icon-btn:hover, .book-switch:hover, .back:hover { background: var(--hover); } }
 
 /* ---------- книга ---------- */
 .book { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
@@ -113,6 +121,30 @@ svg { display: block; }
 .text { white-space: pre-wrap; overflow-wrap: break-word; text-align: left; -webkit-hyphens: auto; hyphens: auto; }
 @media (min-width: 600px) { .text { text-align: justify; } }
 
+/* ---------- мысли: список ---------- */
+.th-head { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 44px 0 14px; }
+.th-head .tp-name { font-size: 1.75em; }
+.thought { margin-top: 10px; padding: 2px 6px 6px; margin-left: -6px; margin-right: -6px; border-radius: 6px; cursor: pointer; transition: background-color .2s; }
+.thought .q { margin: 0; font-style: italic; font-size: 1.07em; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word; }
+.thought .src, .t-src { margin-top: 10px; text-align: right; font-size: .87em; color: var(--muted); overflow-wrap: break-word; }
+.thought .nc { display: inline-flex; align-items: center; gap: 5px; }
+.thought .nc svg { width: 13px; height: 13px; }
+.thought:active { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { .thought:hover { background: var(--hover); } }
+.stars { text-align: center; color: var(--muted); letter-spacing: .6em; margin: 26px 0 14px; padding-left: .6em; font-size: .85em; }
+
+/* ---------- мысли: страница одной мысли ---------- */
+.t-head { padding-top: 26px; border-radius: 6px; }
+.t-quote { margin: 0; font-style: italic; font-size: 1.32em; line-height: 1.42; white-space: pre-wrap; overflow-wrap: break-word; }
+.t-src { margin-top: 14px; font-size: .92em; }
+.t-meta { margin-top: 14px; }
+.t-sep {
+  display: flex; align-items: center; gap: 12px; margin: 34px 0 6px;
+  font-family: var(--sans); font-size: 11.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-variant-numeric: normal;
+}
+.t-sep::before, .t-sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.t-hint { margin: 14px 0 0; color: var(--muted); font-style: italic; font-size: .95em; text-align: center; }
+
 .photo { display: block; width: 100%; margin: 2px 0 12px; padding: 0; border-radius: 3px; overflow: hidden; background: var(--line); cursor: zoom-in; }
 .photo + .photo, .keep + .photo { margin-top: -4px; }
 .end { height: 0; }
@@ -141,6 +173,9 @@ svg { display: block; }
 /* фото не выше половины страницы и не режется */
 .book.pages .photo { width: min(100%, calc(var(--page-h) * .5 * var(--ar, 1.333))); margin-left: auto; margin-right: auto; }
 .book.pages .new { animation: appear 1s ease both; }
+/* мысль не режется между страницами и переходит на следующую вместе со своим «***» */
+.book.pages .th-item { break-inside: avoid; -webkit-column-break-inside: avoid; }
+.book.pages .th-head { padding-top: calc(var(--page-h) * .08); }
 @keyframes appear { from { opacity: 0; } }
 .book.pages.spread .clip { background: var(--paper); border-radius: 5px; box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 18px 50px -18px rgba(0, 0, 0, .35); }
 .book.pages.spread .clip::after {
@@ -192,6 +227,15 @@ svg { display: block; }
 .c-photo.busy::after { content: ""; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--muted); border-top-color: transparent; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .c-row { display: flex; align-items: flex-end; gap: 6px; }
+.c-row.no-photo .c-text { margin-left: 2px; }
+/* «Откуда» у мысли: появляется, когда начинаешь писать */
+.c-src {
+  display: block; width: calc(100% - 52px); height: 38px; margin: 0 0 8px 2px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 19px; background: var(--raised); color: var(--ink); outline: 0;
+  font-family: var(--serif); font-style: italic; font-size: 16px; -webkit-appearance: none; appearance: none;
+}
+.c-src:focus { border-color: color-mix(in srgb, var(--ink) 30%, var(--line)); }
+.c-src::placeholder { color: var(--muted); opacity: .8; }
 .c-text {
   flex: 1; min-width: 0; height: 44px; resize: none; outline: 0; margin: 0;
   border: 1px solid var(--line); border-radius: 22px; background: var(--raised); color: var(--ink);
@@ -226,6 +270,9 @@ svg { display: block; }
 .seg { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
 .seg button { min-height: 42px; padding: 0 15px; border-radius: 21px; border: 1px solid var(--line); font-size: 15px; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.seg.sizes button { min-width: 58px; font-family: var(--serif); }
+.trash-link { margin: -6px 0 18px; }
+.version { margin-top: 4px; }
 .note { font-size: 13.5px; line-height: 1.5; color: var(--muted); margin: 0 0 8px; }
 
 /* ---------- оглавление ---------- */
@@ -264,6 +311,9 @@ svg { display: block; }
 .res .d { display: block; font-size: 12px; color: var(--muted); letter-spacing: .03em; font-variant-numeric: tabular-nums; }
 .res .s { display: block; font-family: var(--serif); font-size: 16.5px; line-height: 1.45; margin-top: 4px; overflow-wrap: break-word; }
 .s-empty { padding: 40px 0; margin: 0; text-align: center; color: var(--muted); font-size: 15px; }
+.res .s.q { font-style: italic; }
+.res .from { display: block; margin-top: 4px; font-family: var(--serif); font-size: 15px; line-height: 1.4; color: var(--muted); overflow-wrap: break-word; }
+.res .from.to { font-style: italic; }
 .s-more { margin: 16px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
 
@@ -332,6 +382,21 @@ mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: in
 .pop button:active { background: var(--hover); }
 @media (hover: hover) and (pointer: fine) { .pop button:hover { background: var(--hover); } }
 .pop .danger { color: var(--accent); }
+.book-pop { transform-origin: top left; }
+.book-pop button { justify-content: space-between; gap: 18px; height: 50px; }
+.book-pop .n { font-family: var(--serif); font-size: 18px; }
+.book-pop .c { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.book-pop [aria-checked="true"] .n { color: var(--accent); }
+
+/* ---------- корзина ---------- */
+.trash-row { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.trash-row:last-of-type { border-bottom: 0; }
+.trash-row .d { font-size: 12px; color: var(--muted); letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+.trash-row .s { margin-top: 6px; font-family: var(--serif); font-size: 17px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word; }
+.trash-row .s.q { font-style: italic; }
+.trash-row .from { margin-top: 4px; font-family: var(--serif); font-size: 15px; color: var(--muted); }
+.trash-row .meta-line { margin: 8px 0 12px; font-size: 13px; color: var(--muted); }
+.panel-toast { position: fixed; left: 0; right: 0; bottom: env(safe-area-inset-bottom); height: 0; z-index: 41; }
 
 .toast {
   position: absolute; left: 50%; bottom: 16px; z-index: 5;

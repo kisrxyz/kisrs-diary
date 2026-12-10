@@ -11,13 +11,11 @@ import { entries, flashId, lastSent, photos } from '../state/diary';
 import { hideKeyboard, menuAt, viewerPhoto } from '../state/ui';
 import { reveal } from '../ui/book';
 
-export function Feed() {
-  const list = entries.value;
-  const months = useMemo(() => groupByMonthAndDay(list), [list]);
+/** Отправленное появляется внизу; изменённое, возвращённое или найденное — показать и подсветить. */
+export function useSettle(): void {
   const sent = lastSent.value;
   const flash = flashId.value;
 
-  // Отправленная запись появляется внизу.
   useEffect(() => {
     if (!sent) return;
     reveal('end', 'smooth');
@@ -25,13 +23,18 @@ export function Feed() {
     return () => clearTimeout(t);
   }, [sent]);
 
-  // Изменённую или возвращённую из корзины — показать и подсветить.
   useEffect(() => {
     if (!flash) return;
     reveal({ id: flash }, 'smooth');
     const t = setTimeout(() => (flashId.value = null), 1900);
     return () => clearTimeout(t);
   }, [flash]);
+}
+
+export function Feed() {
+  const list = entries.value;
+  const months = useMemo(() => groupByMonthAndDay(list), [list]);
+  useSettle();
 
   return (
     <>
@@ -74,7 +77,7 @@ function EntryView({ e, cont }: { e: Entry; cont: boolean }) {
   const shown = e.photoIds.filter((id) => ph.has(id));
   const [first, ...rest] = shown;
   return (
-    <article class={cls} id={'e' + e.id} data-menu={e.id}>
+    <article class={cls} id={'e' + e.id} data-menu={'entry:' + e.id}>
       {/* Время и первое фото — вместе: на странице время не останется внизу одно. */}
       {meta && first ? (
         <div class="keep">

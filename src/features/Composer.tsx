@@ -1,27 +1,41 @@
 // Поле ввода внизу, как в Telegram (spec §3.2). Mac: Enter — «Готово», Shift+Enter — новая строка.
 // iPhone: клавиша ввода — новая строка, «Готово» — галочка (на экранной клавиатуре нет Shift+Enter).
+// Пишет в дневник (с фото), в «Мысли» (когда начинаешь писать, над полем появляется строка «Откуда») или
+// заметку к открытой мысли (spec §3.5).
 // В режиме страниц поле на месте, но невидимо: ручка и «Изменить» ставят в него курсор прямо в обработчике
 // нажатия — только так iPhone показывает клавиатуру. Следом книга переключается на ленту.
 
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { editorStamp } from '../core/dates';
-import { addPhotoFiles, busyPhotos, cancelEdit, composePhotos, editing, photos, removeComposePhoto, send, setText, text } from '../state/diary';
+import {
+  addPhotoFiles, busyPhotos, cancelEdit, composePhotos, editing, fieldKind, photos, removeComposePhoto, send, setSource, setText, source, text,
+} from '../state/diary';
 import { doneWriting } from '../state/reading';
 import { focusComposer, setComposerInput } from '../state/ui';
 import { IconCheck, IconPen, IconPhoto, IconX } from '../ui/icons';
 
 const hardKeys = matchMedia('(hover: hover) and (pointer: fine)');
 
+const PLACEHOLDER = { entry: 'Написать…', thought: 'Записать мысль…', note: 'Написать о ней…' } as const;
+const LABEL = { entry: 'Новая запись', thought: 'Новая мысль', note: 'Заметка к мысли' } as const;
+const EDIT_LABEL = { entry: 'Изменение записи', thought: 'Изменение мысли', note: 'Изменение заметки' } as const;
+
 export function Composer({ hidden = false }: { hidden?: boolean }) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const fileIn = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLElement>(null);
+  const [focused, setFocused] = useState(false);
 
   const ed = editing.value;
+  const kind = fieldKind.value;
   const value = text.value;
-  const ph = composePhotos.value;
-  const busy = busyPhotos.value;
+  const src = source.value;
+  const ph = kind === 'entry' ? composePhotos.value : [];
+  const busy = kind === 'entry' ? busyPhotos.value : 0;
   const all = photos.value;
   const can = (value.trim() !== '' || ph.length > 0) && busy === 0;
+  // «Откуда» — когда начинаешь писать мысль или правишь её.
+  const withSource = kind === 'thought' && (!!ed || focused || value.trim() !== '' || src.trim() !== '');
 
   function grow(): void {
     const el = ta.current;
@@ -70,7 +84,22 @@ export function Composer({ hidden = false }: { hidden?: boolean }) {
     }
   }
 
+  // Enter в «Откуда»: на Mac — «Готово», если есть что отправить; иначе (и на iPhone) — к тексту мысли.
+  function onSourceKey(ev: KeyboardEvent): void {
+    if (ev.key !== 'Enter' || ev.isComposing || ev.keyCode === 229) return;
+    ev.preventDefault();
+    focusComposer();
+    if (hardKeys.matches && can) void send();
+  }
+
+  // Строка «Откуда» видна, пока фокус в поле ввода. Фокус переходит между полями через миг без фокуса —
+  // не прячем строку в этот миг, иначе нажатие на неё уйдёт мимо.
+  function onFocusOut(): void {
+    setTimeout(() => setFocused(!!box.current?.contains(document.activeElement)), 150);
+  }
+
   function onPaste(ev: ClipboardEvent): void {
+    if (kind !== 'entry') return;
     const files = [...(ev.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
     if (!files.length) return;
     ev.preventDefault();
@@ -81,7 +110,14 @@ export function Composer({ hidden = false }: { hidden?: boolean }) {
   const keepFocus = (ev: Event) => ev.preventDefault();
 
   return (
-    <section class="composer" aria-label={ed ? 'Изменение записи' : 'Новая запись'} aria-hidden={hidden || undefined}>
+    <section
+      class="composer"
+      ref={box}
+      aria-label={ed ? EDIT_LABEL[kind] : LABEL[kind]}
+      aria-hidden={hidden || undefined}
+      onFocusIn={() => setFocused(true)}
+      onFocusOut={onFocusOut}
+    >
       <div class="c-inner">
         {ed && (
           <div class="c-bar">
@@ -116,16 +152,32 @@ export function Composer({ hidden = false }: { hidden?: boolean }) {
             ))}
           </div>
         )}
-        <div class="c-row">
-          <button class="c-btn" aria-label="Добавить фото" tabIndex={hidden ? -1 : undefined} onClick={() => fileIn.current?.click()}>
-            <IconPhoto />
-          </button>
+        {withSource && (
+          <input
+            class="c-src"
+            placeholder="Откуда: человек, книга, место"
+            aria-label="Откуда"
+            autocomplete="off"
+            autocapitalize="sentences"
+            enterkeyhint={hardKeys.matches ? 'done' : 'next'}
+            tabIndex={hidden ? -1 : undefined}
+            value={src}
+            onInput={(ev) => setSource(ev.currentTarget.value)}
+            onKeyDown={onSourceKey}
+          />
+        )}
+        <div class={'c-row' + (kind === 'entry' ? '' : ' no-photo')}>
+          {kind === 'entry' && (
+            <button class="c-btn" aria-label="Добавить фото" tabIndex={hidden ? -1 : undefined} onClick={() => fileIn.current?.click()}>
+              <IconPhoto />
+            </button>
+          )}
           <textarea
             ref={ta}
             class="c-text"
             rows={1}
-            placeholder="Написать…"
-            aria-label="Текст записи"
+            placeholder={PLACEHOLDER[kind]}
+            aria-label={kind === 'entry' ? 'Текст записи' : kind === 'thought' ? 'Текст мысли' : 'Текст заметки'}
             tabIndex={hidden ? -1 : undefined}
             autocapitalize="sentences"
             value={value}
@@ -140,7 +192,11 @@ export function Composer({ hidden = false }: { hidden?: boolean }) {
             disabled={!can}
             onPointerDown={keepFocus}
             onMouseDown={keepFocus}
-            onClick={() => void send()}
+            onClick={() => {
+              // Отправил мысль из «Откуда» — курсор обратно в текст: следующая мысль начинается с него.
+              if (document.activeElement?.classList.contains('c-src')) focusComposer();
+              void send();
+            }}
           >
             <IconCheck />
           </button>

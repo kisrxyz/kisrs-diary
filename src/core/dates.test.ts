@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   countLabel, dayKey, startsGroup, dayMonthLabel, dayTitle, editorStamp, ENTRY_FORMS, fullStamp, groupByMonthAndDay, monthKey, monthsOf, plural,
-  startedLabel, timeLabel,
+  NOTE_FORMS, startedLabel, THOUGHT_FORMS, thoughtDay, timeLabel, trashLeftLabel,
 } from './dates';
 
 // Местное время: так же, как его видит владелец на телефоне.
@@ -123,5 +123,36 @@ describe('monthsOf: оглавление', () => {
       { key: 2026 * 12 + 11, name: 'Декабрь', year: 2026, count: 2 },
       { key: 2027 * 12, name: 'Январь', year: 2027, count: 1 },
     ]);
+  });
+});
+
+describe('мысли и заметки', () => {
+  it('формы слов', () => {
+    expect(countLabel(3, THOUGHT_FORMS)).toBe('3 мысли');
+    expect(countLabel(1, NOTE_FORMS)).toBe('1 заметка');
+    expect(countLabel(5, NOTE_FORMS)).toBe('5 заметок');
+  });
+
+  it('дата мысли: год только если не нынешний', () => {
+    const now = at(2026, 12, 10);
+    expect(thoughtDay(at(2026, 11, 16), now)).toBe('16 ноября');
+    expect(thoughtDay(at(2025, 3, 2), now)).toBe('2 марта 2025');
+  });
+});
+
+describe('корзина: сколько осталось', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const t0 = at(2026, 12, 1);
+
+  it('только что удалил — 30 дней', () => {
+    expect(trashLeftLabel(t0, t0)).toBe('осталось 30 дней');
+    expect(trashLeftLabel(t0, t0 + 1000)).toBe('осталось 30 дней');
+  });
+
+  it('формы и последний день', () => {
+    expect(trashLeftLabel(t0, t0 + 9 * DAY)).toBe('остался 21 день');
+    expect(trashLeftLabel(t0, t0 + 27 * DAY)).toBe('осталось 3 дня');
+    expect(trashLeftLabel(t0, t0 + 29.5 * DAY)).toBe('остался 1 день');
+    expect(trashLeftLabel(t0, t0 + 31 * DAY)).toBe('остался 1 день');
   });
 });

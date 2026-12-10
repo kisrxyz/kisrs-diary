@@ -12,6 +12,10 @@ import type { Target } from '../state/reading';
 let book: HTMLElement | null = null;
 let flow: HTMLElement | null = null;
 
+/** Записи дневника, мысли в списке и заметки — то, на чём «стоит» чтение. id у элемента — 'e' + id. */
+const ITEMS = '.entry, .thought, .t-head';
+const elOf = (id: string) => document.getElementById('e' + id);
+
 export function setBook(b: HTMLElement | null, f: HTMLElement | null): void {
   book = b;
   flow = f;
@@ -94,7 +98,7 @@ function firstFrom(els: ArrayLike<HTMLElement>, p: number): number {
 }
 
 function placeNow(): Place {
-  const els = flow!.querySelectorAll<HTMLElement>('.entry');
+  const els = flow!.querySelectorAll<HTMLElement>(ITEMS);
   const i = firstFrom(els, page);
   if (i < els.length && pageOf(els[i]!) === page) return { id: els[i]!.id, offset: 0 };
   if (i > 0) return { id: els[i - 1]!.id, offset: page - pageOf(els[i - 1]!) };
@@ -103,7 +107,8 @@ function placeNow(): Place {
 
 function pageOfTarget(t: Target): number | null {
   if (t === 'end') return count - 1;
-  const el = 'id' in t ? document.getElementById('e' + t.id) : flow!.querySelector(`.month[data-m="${t.month}"] .month-h`);
+  if (t === 'start') return 0;
+  const el = 'id' in t ? elOf(t.id) : flow!.querySelector(`.month[data-m="${t.month}"] .month-h`);
   return el ? pageOf(el) : null;
 }
 
@@ -278,7 +283,7 @@ export function anchor(): Target | null {
     return { id: place.id.slice(1) };
   }
   if (stuck) return 'end';
-  const els = flow.querySelectorAll<HTMLElement>('.entry');
+  const els = flow.querySelectorAll<HTMLElement>(ITEMS);
   const top = book.getBoundingClientRect().top + 8;
   let lo = 0;
   let hi = els.length;
@@ -290,13 +295,18 @@ export function anchor(): Target | null {
   return lo < els.length ? { id: els[lo]!.id.slice(1) } : 'end';
 }
 
+/** Куда вернуться к этой мысли из её страницы: в ленте — ровно на ту же прокрутку, в страницах — на её страницу. */
+export function returnTo(id: string): Target {
+  return !geo && book ? { id, top: book.scrollTop } : { id };
+}
+
 /** Месяц, который сейчас читаешь (для оглавления). */
 export function currentMonth(): number | null {
   if (!flow) return null;
   const ps = pageState.value;
   if (ps) return ps.month;
   const a = anchor();
-  const el = a === 'end' ? flow.querySelector('.month:last-of-type') : a && 'id' in a ? document.getElementById('e' + a.id) : null;
+  const el = a === 'end' ? flow.querySelector('.month:last-of-type') : a && a !== 'start' && 'id' in a ? elOf(a.id) : null;
   const m = el?.closest<HTMLElement>('.month');
   return m ? Number(m.dataset.m) : null;
 }
@@ -310,8 +320,18 @@ export function reveal(t: Target, how: 'smooth' | 'instant'): void {
     return;
   }
   if (t === 'end') return toBottom(how === 'smooth');
+  if (t === 'start') {
+    book.scrollTo({ top: 0, behavior: how === 'smooth' ? 'smooth' : 'instant' });
+    stuck = false;
+    return;
+  }
   const isEntry = 'id' in t;
-  const el = isEntry ? document.getElementById('e' + t.id) : flow.querySelector(`.month[data-m="${t.month}"] .month-h`);
+  if (isEntry && t.top !== undefined && how === 'instant') {
+    book.scrollTop = t.top;
+    stuck = nearBottom(40);
+    return;
+  }
+  const el = isEntry ? elOf(t.id) : flow.querySelector(`.month[data-m="${t.month}"] .month-h`);
   if (!el) return;
   if (isEntry && how === 'smooth') el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   else {

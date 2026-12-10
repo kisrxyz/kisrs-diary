@@ -32,6 +32,19 @@ export function PagerBar() {
 
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
 
+/**
+ * Нажатие у края листает: на телефоне — левая и правая четверти страницы, на Mac — поля листа (по тексту можно
+ * спокойно щёлкать и выделять). −1 — назад, 1 — вперёд, 0 — не у края (или сейчас не страницы).
+ */
+export function edgeAt(clientX: number, book: HTMLElement): -1 | 0 | 1 {
+  const g = geometry();
+  if (!g || view.peek() !== 'pages') return 0;
+  const r = book.getBoundingClientRect();
+  const x = clientX - r.left;
+  const [left, right] = finePointer.matches ? [g.sheetLeft + g.padX, g.sheetLeft + g.sheetW - g.padX] : [r.width * 0.28, r.width * 0.72];
+  return x < left ? -1 : x > right ? 1 : 0;
+}
+
 /** Жесты, клавиши и колесо в режиме страниц. В ленте ничего не делает. */
 export function usePaging(ref: { current: HTMLElement | null }): void {
   useEffect(() => {
@@ -90,19 +103,12 @@ export function usePaging(ref: { current: HTMLElement | null }): void {
       dragging = false;
     };
 
-    // Нажатие у края: на телефоне — левая и правая четверти страницы, на Mac — поля листа (по тексту можно
-    // спокойно щёлкать и выделять).
     const onClick = (ev: MouseEvent) => {
       if (!paging() || ev.defaultPrevented) return;
       if ((ev.target as Element).closest('button, a')) return;
       if (String(getSelection() ?? '').length) return;
-      const g = geometry();
-      if (!g) return;
-      const r = book.getBoundingClientRect();
-      const x = ev.clientX - r.left;
-      const [left, right] = finePointer.matches ? [g.sheetLeft + g.padX, g.sheetLeft + g.sheetW - g.padX] : [r.width * 0.28, r.width * 0.72];
-      if (x < left) flip(-1);
-      else if (x > right) flip(1);
+      const d = edgeAt(ev.clientX, book);
+      if (d) flip(d);
     };
 
     const onWheel = (ev: WheelEvent) => {

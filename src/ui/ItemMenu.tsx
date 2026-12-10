@@ -1,8 +1,9 @@
-// Меню записи у точки нажатия, как в Telegram: долгое нажатие (iPhone) или правая кнопка (Mac).
+// Меню записи, мысли или заметки у точки нажатия, как в Telegram: долгое нажатие (iPhone) или правая кнопка (Mac).
 
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { entries, startEdit, trashEntry } from '../state/diary';
-import { startWriting } from '../state/reading';
+import type { Thought } from '../core/types';
+import { findItem, removeNote, startEdit, trashEntry, trashThought } from '../state/diary';
+import { startWriting, thoughtOpen } from '../state/reading';
 import { showToast } from '../state/toast';
 import { focusComposer, menuAt } from '../state/ui';
 import { copyText } from './clipboard';
@@ -30,9 +31,13 @@ export function ItemMenu() {
   }, [m]);
 
   if (!m) return null;
-  const e = entries.value.find((x) => x.id === m.id);
-  if (!e) return null;
+  const found = findItem(m.kind, m.id, m.kind === 'note' ? (thoughtOpen.value ?? undefined) : undefined);
+  if (!found) return null;
+  const { item, thought } = found;
   const close = () => (menuAt.value = null);
+  // Мысль копируется вместе с «откуда».
+  const src = m.kind === 'thought' ? (item as Thought).source : undefined;
+  const copy = item.text + (src ? `\n— ${src}` : '');
 
   return (
     <>
@@ -40,15 +45,23 @@ export function ItemMenu() {
       <div class="pop" role="menu" ref={pop} style={{ left: 0, top: 0 }}>
         {/* Курсор в поле — сразу в обработчике нажатия: иначе iPhone не покажет клавиатуру. В режиме страниц
             книга на время правки переходит в ленту, на эту запись. */}
-        <button role="menuitem" onClick={() => (close(), startEdit(e.id), startWriting({ id: e.id }), focusComposer())}>
+        <button
+          role="menuitem"
+          onClick={() => {
+            close();
+            startEdit(m.kind, m.id, thought?.id);
+            startWriting({ id: m.id });
+            focusComposer();
+          }}
+        >
           Изменить
         </button>
-        {e.text && (
+        {item.text && (
           <button
             role="menuitem"
             onClick={() => {
               close();
-              copyText(e.text).then(
+              copyText(copy).then(
                 () => showToast('Скопировано'),
                 () => showToast('Не получилось скопировать'),
               );
@@ -57,7 +70,16 @@ export function ItemMenu() {
             Копировать
           </button>
         )}
-        <button role="menuitem" class="danger" onClick={() => (close(), void trashEntry(e.id))}>
+        <button
+          role="menuitem"
+          class="danger"
+          onClick={() => {
+            close();
+            if (m.kind === 'entry') void trashEntry(m.id);
+            else if (m.kind === 'thought') void trashThought(m.id);
+            else if (thought) void removeNote(thought.id, m.id);
+          }}
+        >
           Удалить
         </button>
       </div>

@@ -129,7 +129,7 @@ export async function saveThought(db: DiaryDB, id: Id, patch: ThoughtPatch, now:
  * stampAt — время отправки: как в Telegram, запись встаёт в ленту с ним, а не со временем, когда начал печатать.
  */
 export async function finish(db: DiaryDB, kind: Kind, id: Id, now: number, stampAt?: number): Promise<'kept' | 'removed' | 'missing'> {
-  const tx = db.transaction([kind, 'photos', 'deleted'], 'readwrite');
+  const tx = db.transaction([kind, 'photos', 'deleted', 'settings'], 'readwrite');
   const item = await tx.objectStore(kind).get(id);
   if (!item) {
     await tx.done;
@@ -190,7 +190,7 @@ export async function restore(db: DiaryDB, kind: Kind, id: Id, now: number): Pro
 export async function emptyOldTrash(db: DiaryDB, now: number, days = TRASH_DAYS): Promise<number> {
   let n = 0;
   for (const kind of ['entries', 'thoughts'] as const) {
-    const tx = db.transaction([kind, 'photos', 'deleted'], 'readwrite');
+    const tx = db.transaction([kind, 'photos', 'deleted', 'settings'], 'readwrite');
     const all = await tx.objectStore(kind).getAll();
     for (const item of all) {
       if (item.deletedAt !== undefined && now - item.deletedAt >= days * DAY) {
@@ -205,13 +205,13 @@ export async function emptyOldTrash(db: DiaryDB, now: number, days = TRASH_DAYS)
 
 /** Удалить из корзины сразу («Удалить навсегда»). */
 export async function removeForever(db: DiaryDB, kind: Kind, id: Id, now: number): Promise<void> {
-  const tx = db.transaction([kind, 'photos', 'deleted'], 'readwrite');
+  const tx = db.transaction([kind, 'photos', 'deleted', 'settings'], 'readwrite');
   const item = await tx.objectStore(kind).get(id);
   if (item) await removeInTx(tx, kind, item, now);
   await tx.done;
 }
 
-type RwTx = IDBPTransaction<DiarySchema, ('entries' | 'thoughts' | 'photos' | 'deleted')[], 'readwrite'>;
+type RwTx = IDBPTransaction<DiarySchema, ('entries' | 'thoughts' | 'photos' | 'deleted' | 'settings')[], 'readwrite'>;
 
 async function removeInTx(tx: RwTx, kind: Kind, item: Entry | Thought, now: number): Promise<void> {
   const deleted = tx.objectStore('deleted');
@@ -222,7 +222,7 @@ async function removeInTx(tx: RwTx, kind: Kind, item: Entry | Thought, now: numb
       await tx.objectStore('photos').delete(p);
       await deleted.put({ key: `photo:${p}`, at: now });
     }
-  }
+  } else await tx.objectStore('settings').delete(noteDraftKey(item.id));
 }
 
 // ---------- заметки к мыслям ----------
@@ -284,6 +284,20 @@ export async function restoreNote(db: DiaryDB, thoughtId: Id, note: Note, now: n
     await tx.store.put({ ...t, notes, updatedAt: now });
   }
   await tx.done;
+}
+
+// Недописанная заметка ждёт в поле ввода, как черновик записи, но лежит в настройках этого устройства:
+// в мысль она не попадает, поэтому и не синхронизируется (черновики остаются на своём устройстве).
+const noteDraftKey = (thoughtId: Id) => `note-draft:${thoughtId}`;
+
+export async function getNoteDraft(db: DiaryDB, thoughtId: Id): Promise<string> {
+  const v = (await db.get('settings', noteDraftKey(thoughtId)))?.value;
+  return typeof v === 'string' ? v : '';
+}
+
+export async function setNoteDraft(db: DiaryDB, thoughtId: Id, text: string): Promise<void> {
+  if (text.trim()) await db.put('settings', { key: noteDraftKey(thoughtId), value: text });
+  else await db.delete('settings', noteDraftKey(thoughtId));
 }
 
 // ---------- чтение ----------

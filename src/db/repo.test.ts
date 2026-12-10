@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { openDiary } from './db';
 import {
-  addNote, addPhoto, deleteNote, emptyOldTrash, finish, getDraft, getPhoto, getSetting, listEntries, listThoughts, listTrash, moveToTrash, newId,
-  removeForever, restore, restoreNote, saveEntry, saveThought, setSetting, updateNote,
+  addNote, addPhoto, deleteNote, emptyOldTrash, finish, getDraft, getNoteDraft, getPhoto, getSetting, listEntries, listThoughts, listTrash, moveToTrash,
+  newId, removeForever, restore, restoreNote, saveEntry, saveThought, setNoteDraft, setSetting, updateNote,
 } from './repo';
 
 let n = 0;
@@ -212,6 +212,29 @@ describe('заметки к мысли', () => {
     expect((await listThoughts(db))[0]!.notes!.map((n) => n.text)).toEqual(['два']);
     await restoreNote(db, 't', gone, 5000);
     expect((await listThoughts(db))[0]!.notes!.map((n) => n.text)).toEqual(['раз', 'два']);
+  });
+
+  it('недописанная заметка ждёт на этом устройстве, у каждой мысли своя', async () => {
+    const db = await withThought();
+    expect(await getNoteDraft(db, 't')).toBe('');
+    await setNoteDraft(db, 't', 'начал писать');
+    await setNoteDraft(db, 'other', 'про другую');
+    expect(await getNoteDraft(db, 't')).toBe('начал писать');
+    expect(await getNoteDraft(db, 'other')).toBe('про другую');
+    // В мысль черновик не попадает — синхронизация его не увидит.
+    expect((await listThoughts(db))[0]!.notes).toBeUndefined();
+    await setNoteDraft(db, 't', '  ');
+    expect(await getNoteDraft(db, 't')).toBe('');
+    expect(await db.get('settings', 'note-draft:t')).toBeUndefined();
+  });
+
+  it('мысль ушла из корзины насовсем — её недописанная заметка тоже', async () => {
+    const db = await withThought();
+    await setNoteDraft(db, 't', 'начал писать');
+    await moveToTrash(db, 'thoughts', 't', 2000);
+    expect(await getNoteDraft(db, 't')).toBe('начал писать');
+    await removeForever(db, 'thoughts', 't', 3000);
+    expect(await getNoteDraft(db, 't')).toBe('');
   });
 
   it('правка самой мысли не теряет заметки', async () => {

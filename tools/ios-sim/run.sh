@@ -1,6 +1,6 @@
 #!/bin/sh
 # Проверка дневника на iPhone 15 Pro в симуляторе Xcode: настоящий Safari, касания, экранная клавиатура.
-#   tools/ios-sim/run.sh [scroll|menu|pages|home|sync|all] [light|dark]
+#   tools/ios-sim/run.sh [scroll|menu|pages|thoughts|home|sync|all] [light|dark]
 # Собирает приложение, кладёт рядом тестовую копию с выдуманными записями и отладочной плашкой (порт 4175),
 # прогоняет проверку и пишет скриншоты и видео в tools/ios-sim/.out/<проверка>/.
 # sync — отдельная сборка, которая ходит в поддельный GitHub на этом Mac (fake-github.mjs, порт 4176).
@@ -77,6 +77,7 @@ case $WHAT in
   menu) run menu-$THEME testMenu ;;
   pages) run pages-$THEME testPages ;;
   home) run home-$THEME testHome ;;
+  thoughts) run thoughts-$THEME testThoughts ;;
   sync) run sync-$THEME testSync ;;
-  all) run scroll-$THEME testScroll; run menu-$THEME testMenu; run pages-$THEME testPages; run home-$THEME testHome ;;
+  all) run scroll-$THEME testScroll; run menu-$THEME testMenu; run pages-$THEME testPages; run thoughts-$THEME testThoughts; run home-$THEME testHome ;;
 esac

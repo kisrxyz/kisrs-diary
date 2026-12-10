@@ -20,6 +20,7 @@ export function countLabel(n: number, forms: readonly [string, string, string]):
 
 export const ENTRY_FORMS = ['запись', 'записи', 'записей'] as const;
 export const THOUGHT_FORMS = ['мысль', 'мысли', 'мыслей'] as const;
+export const NOTE_FORMS = ['заметка', 'заметки', 'заметок'] as const;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -48,6 +49,19 @@ export function editorStamp(t: number): string {
 /** Результат поиска: «8 декабря 2026 · 23:41». */
 export function fullStamp(t: number): string {
   return `${dayMonthLabel(t)} ${new Date(t).getFullYear()} · ${timeLabel(t)}`;
+}
+
+/** Дата мысли в списке: «16 ноября»; год — только если не нынешний. */
+export function thoughtDay(t: number, now = Date.now()): string {
+  const y = new Date(t).getFullYear();
+  return y === new Date(now).getFullYear() ? dayMonthLabel(t) : `${dayMonthLabel(t)} ${y}`;
+}
+
+/** Корзина: «осталось 3 дня» до того, как удалённое сотрётся насовсем. Последний день — «остался 1 день». */
+export function trashLeftLabel(deletedAt: number, now: number, days = 30): string {
+  const DAY = 24 * 60 * 60 * 1000;
+  const n = Math.max(1, Math.ceil((deletedAt + days * DAY - now) / DAY));
+  return `${plural(n, ['остался', 'осталось', 'осталось'])} ${countLabel(n, ['день', 'дня', 'дней'])}`;
 }
 
 /** Титульный лист: «начат 14 ноября 2026». */
